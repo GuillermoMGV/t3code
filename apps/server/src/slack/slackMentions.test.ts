@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
 
-import { slackPlainText, toSlackMentions } from "./slackMentions.ts";
+import { slackPlainText, toSlackMentions, withSlackMention } from "./slackMentions.ts";
 
 const NOW = Date.parse("2026-11-18T12:00:00Z");
 const ts = (iso: string) => String(Date.parse(iso) / 1000);
@@ -17,6 +17,16 @@ describe("slackPlainText", () => {
         names,
       ),
     ).toBe("@Me see #deploys and the doc @here @devs @someone a < b && c");
+  });
+});
+
+describe("withSlackMention", () => {
+  it("turns the reviewer's @name or @login into a Slack mention", () => {
+    const reviewer = { login: "adem-gh", name: "Adem Berk Aksoy" };
+    expect(withSlackMention("Hey @Adem Berk Aksoy, and @adem-gh too", reviewer, "U9")).toBe(
+      "Hey <@U9>, and <@U9> too",
+    );
+    expect(withSlackMention("Psst @adem-gh", { ...reviewer, name: null }, "U9")).toBe("Psst <@U9>");
   });
 });
 

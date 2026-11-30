@@ -47,15 +47,14 @@ describe("row action visibility", () => {
 describe("reviewReminderMessage", () => {
   const input = { login: "ada", name: "Ada Lovelace", url: "https://github.com/o/r/pull/1" };
 
-  it("greets the reviewer by first name with the link", () => {
+  it("mentions the reviewer by full name with the link", () => {
     const message = reviewReminderMessage(input, () => 0);
-    expect(message).toContain("Ada");
-    expect(message).not.toContain("Lovelace");
+    expect(message).toContain("@Ada Lovelace");
     expect(message).toContain(input.url);
   });
 
   it("falls back to the login and never repeats the previous message", () => {
-    expect(reviewReminderMessage({ ...input, name: null }, () => 0)).toContain("ada");
+    expect(reviewReminderMessage({ ...input, name: null }, () => 0)).toContain("@ada");
     const first = reviewReminderMessage(input, () => 0);
     expect(reviewReminderMessage(input, () => 0, first)).not.toBe(first);
   });

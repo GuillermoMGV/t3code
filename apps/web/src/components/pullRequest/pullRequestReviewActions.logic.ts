@@ -44,20 +44,19 @@ export function addressReviewPrompt(entry: { readonly number: number; readonly u
   ].join("\n");
 }
 
-const REMINDER_TEMPLATES: ReadonlyArray<(name: string, url: string) => string> = [
-  (name, url) => `Hey ${name}, can you have a quick look to approve this PR? Thaaanks 🙏\n${url}`,
-  (name, url) => `Hi ${name}! Whenever you have a minute, could you review this one? ${url} 🙌`,
-  (name, url) => `${name}, friendly nudge 😇 this PR is waiting for your review: ${url}`,
-  (name, url) => `Hey ${name}, mind giving this PR a look when you get a chance? ${url} Thanks!!`,
-  (name, url) => `Psst ${name} 👀 got 5 min for a quick review? ${url}`,
-  (name, url) => `Hola ${name}! Could you take a look at this PR so I can merge it? ${url} 🙏`,
-  (name, url) => `Hey ${name}, small one for you to review when you can: ${url} Thaanks!`,
+const REMINDER_TEMPLATES: ReadonlyArray<(mention: string, url: string) => string> = [
+  (at, url) => `Hey ${at}, can you have a quick look to approve this PR? Thaaanks 🙏\n${url}`,
+  (at, url) => `Hi ${at}! Whenever you have a minute, could you review this one? ${url} 🙌`,
+  (at, url) => `${at}, friendly nudge 😇 this PR is waiting for your review: ${url}`,
+  (at, url) => `Hey ${at}, mind giving this PR a look when you get a chance? ${url} Thanks!!`,
+  (at, url) => `Psst ${at} 👀 got 5 min for a quick review? ${url}`,
+  (at, url) => `Hola ${at}! Could you take a look at this PR so I can merge it? ${url} 🙏`,
+  (at, url) => `Hey ${at}, small one for you to review when you can: ${url} Thaanks!`,
 ];
 
-/** What to call the reviewer: their first name, else their login. */
-function reviewerGreetingName(login: string, name: string | null | undefined): string {
-  const first = name?.trim().split(/\s+/)[0];
-  return first && first.length > 0 ? first : login;
+/** `@Full Name` (else `@login`); sending to Slack turns it into a real mention of the reviewer. */
+function reviewerMention(login: string, name: string | null | undefined): string {
+  return `@${name?.trim() || login}`;
 }
 
 /** A short reminder picked at random, never the same as `previous` so "shuffle" always changes it. */
@@ -66,8 +65,8 @@ export function reviewReminderMessage(
   random: () => number = Math.random,
   previous?: string,
 ): string {
-  const name = reviewerGreetingName(input.login, input.name);
-  const messages = REMINDER_TEMPLATES.map((template) => template(name, input.url));
+  const mention = reviewerMention(input.login, input.name);
+  const messages = REMINDER_TEMPLATES.map((template) => template(mention, input.url));
   const choices = messages.filter((message) => message !== previous);
   return choices[Math.floor(random() * choices.length) % choices.length]!;
 }

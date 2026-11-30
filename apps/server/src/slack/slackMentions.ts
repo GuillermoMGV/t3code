@@ -31,6 +31,18 @@ export type SlackSearchMatch = typeof SlackSearchMatch.Type;
 export const slackDisplayName = (user: SlackUser): string =>
   user.profile?.display_name || user.real_name || user.profile?.real_name || user.name || user.id;
 
+/** The reminder's `@Full Name` or `@login` as a real Slack mention, which plain `@` text is not. */
+export function withSlackMention(
+  text: string,
+  reviewer: { readonly login: string; readonly name: string | null },
+  userId: string,
+): string {
+  const handles = [reviewer.name?.trim(), reviewer.login]
+    .filter((handle): handle is string => handle !== undefined && handle.length > 0)
+    .sort((a, b) => b.length - a.length);
+  return handles.reduce((result, handle) => result.replaceAll(`@${handle}`, `<@${userId}>`), text);
+}
+
 const ENTITIES: Readonly<Record<string, string>> = { "&lt;": "<", "&gt;": ">", "&amp;": "&" };
 
 /** Slack's markup (`<@U1>`, `<#C1|name>`, `<url|label>`, `<!here>`) as plain readable text. */

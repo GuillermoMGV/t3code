@@ -17,7 +17,7 @@ import * as Semaphore from "effect/Semaphore";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as ServerConfig from "../config.ts";
 import { makeSlackApi, type SlackUser } from "./slackApi.ts";
-import { slackDisplayName } from "./slackMentions.ts";
+import { slackDisplayName, withSlackMention } from "./slackMentions.ts";
 
 // Fork-only Slack reviewer reminders; see CUSTOM_DEVELOPMENT.md.
 
@@ -259,7 +259,7 @@ const make = Effect.gen(function* () {
       case "remindReviewer": {
         const token = yield* requireToken;
         const user = yield* resolveReviewer(token, input, input.slackUser);
-        yield* api.sendDirectMessage(token, user.id, input.text);
+        yield* api.sendDirectMessage(token, user.id, withSlackMention(input.text, input, user.id));
         const { slackUser } = input;
         if (slackUser !== undefined) {
           yield* updateMappings((mappings) => {
