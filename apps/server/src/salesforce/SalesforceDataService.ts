@@ -2,6 +2,7 @@ import {
   SalesforceError,
   type SalesforceDataRequest,
   type SalesforceDataResult,
+  type SalesforceExecuteAnonymousResult,
   type SalesforceFieldInfo,
   type SalesforceQueryPlan,
 } from "@t3tools/contracts";
@@ -49,7 +50,7 @@ function parseOrgDisplay(result: unknown): SalesforceSession | null {
 /** The REST path for a request, relative to the instance URL. */
 function salesforceDataPath(
   apiVersion: string,
-  request: Exclude<SalesforceDataRequest, { type: "delete" }>,
+  request: Exclude<SalesforceDataRequest, { type: "delete" | "executeAnonymous" }>,
 ): string {
   const base = `/services/data/v${apiVersion}`;
   switch (request.type) {
@@ -131,6 +132,81 @@ const DeleteResults = Schema.Array(
   }),
 );
 const decodeDeleteResults = Schema.decodeUnknownEffect(DeleteResults);
+
+// Execute Anonymous goes through the Apex SOAP API, like `sf apex run`, because only SOAP returns
+// the debug log with the result. These are the Developer Console's default log levels.
+const APEX_DEBUG_CATEGORIES = [
+  ["Db", "INFO"],
+  ["Workflow", "INFO"],
+  ["Validation", "INFO"],
+  ["Callout", "INFO"],
+  ["Apex_code", "DEBUG"],
+  ["Apex_profiling", "INFO"],
+  ["Visualforce", "INFO"],
+  ["System", "DEBUG"],
+] as const;
+
+/** Keeps a runaway log (Salesforce allows 20 MB) from flooding the websocket. */
+const MAX_DEBUG_LOG_LENGTH = 2_000_000;
+
+const XML_ESCAPES: Record<string, string> = {
+  "<": "&lt;",
+  ">": "&gt;",
+  "&": "&amp;",
+  '"': "&quot;",
+  "'": "&apos;",
+};
+
+const escapeXml = (text: string) => text.replace(/[<>&'"]/g, (char) => XML_ESCAPES[char]!);
+
+const decodeXml = (text: string) =>
+  text.replace(/&(#x[\da-f]+|#\d+|lt|gt|amp|quot|apos);/gi, (entity, code: string) => {
+    const lower = code.toLowerCase();
+    if (lower.startsWith("#x")) return String.fromCodePoint(Number.parseInt(lower.slice(2), 16));
+    if (lower.startsWith("#")) return String.fromCodePoint(Number.parseInt(lower.slice(1), 10));
+    return { lt: "<", gt: ">", amp: "&", quot: '"', apos: "'" }[lower] ?? entity;
+  });
+
+/** The text of the first `<tag>`, any namespace prefix; null when missing, empty or nil. */
+function xmlText(xml: string, tag: string): string | null {
+  const match = new RegExp(
+    String.raw`<(?:\w+:)?${tag}(?:\s[^>]*)?(?:/>|>([\s\S]*?)</(?:\w+:)?${tag}>)`,
+  ).exec(xml);
+  const text = match?.[1];
+  return text === undefined || text === "" ? null : decodeXml(text);
+}
+
+function executeAnonymousEnvelope(accessToken: string, apexCode: string): string {
+  const categories = APEX_DEBUG_CATEGORIES.map(
+    ([category, level]) =>
+      `<apex:categories><apex:category>${category}</apex:category><apex:level>${level}</apex:level></apex:categories>`,
+  ).join("");
+  return `<?xml version="1.0" encoding="UTF-8"?><env:Envelope xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:env="http://schemas.xmlsoap.org/soap/envelope/" xmlns:apex="http://soap.sforce.com/2006/08/apex"><env:Header><apex:SessionHeader><apex:sessionId>${escapeXml(accessToken)}</apex:sessionId></apex:SessionHeader><apex:DebuggingHeader>${categories}</apex:DebuggingHeader></env:Header><env:Body><executeAnonymous xmlns="http://soap.sforce.com/2006/08/apex"><apexcode>${escapeXml(apexCode)}</apexcode></executeAnonymous></env:Body></env:Envelope>`;
+}
+
+const positionOf = (text: string | null) => {
+  const value = text === null ? Number.NaN : Number(text);
+  return Number.isInteger(value) && value > 0 ? value : null;
+};
+
+/** The result of an `executeAnonymous` SOAP response, or null when it has none. */
+function parseExecuteAnonymous(xml: string): SalesforceExecuteAnonymousResult | null {
+  const result = xmlText(xml, "result");
+  if (result === null) return null;
+  const log = xmlText(xml, "debugLog") ?? "";
+  return {
+    type: "executeAnonymous",
+    compiled: xmlText(result, "compiled") === "true",
+    success: xmlText(result, "success") === "true",
+    line: positionOf(xmlText(result, "line")),
+    column: positionOf(xmlText(result, "column")),
+    compileProblem: xmlText(result, "compileProblem"),
+    exceptionMessage: xmlText(result, "exceptionMessage"),
+    exceptionStackTrace: xmlText(result, "exceptionStackTrace"),
+    debugLog: log.length > MAX_DEBUG_LOG_LENGTH ? log.slice(0, MAX_DEBUG_LOG_LENGTH) : log,
+    debugLogTruncated: log.length > MAX_DEBUG_LOG_LENGTH,
+  };
+}
 
 const apiError = (detail: string, cause?: unknown) =>
   new SalesforceError({ reason: "api", detail, cause });
@@ -247,10 +323,57 @@ const make = Effect.gen(function* () {
     return body;
   });
 
+  const sendSoap = (session: SalesforceSession, apexCode: string) =>
+    client
+      .execute(
+        HttpClientRequest.post(
+          // The token's prefix before "!" is the org ID, as `sf apex run` sends it.
+          `${session.instanceUrl}/services/Soap/s/${session.apiVersion}${session.accessToken.includes("!") ? `/${session.accessToken.split("!")[0]}` : ""}`,
+        ).pipe(
+          HttpClientRequest.setHeader("SOAPAction", "executeAnonymous"),
+          HttpClientRequest.bodyText(
+            executeAnonymousEnvelope(session.accessToken, apexCode),
+            "text/xml; charset=utf-8",
+          ),
+        ),
+      )
+      .pipe(
+        Effect.timeout("10 minutes"),
+        Effect.flatMap((response) =>
+          response.text.pipe(Effect.map((text) => ({ status: response.status, text }))),
+        ),
+        Effect.mapError((cause) =>
+          apiError("Could not reach Salesforce. Check the connection.", cause),
+        ),
+      );
+
+  const executeAnonymous = Effect.fn("SalesforceDataService.executeAnonymous")(function* (
+    cwd: string,
+    target: string,
+    apexCode: string,
+  ) {
+    let response = yield* sendSoap(yield* loadSession(cwd, target), apexCode);
+    if (response.status !== 200 && response.text.includes("INVALID_SESSION_ID")) {
+      sessions.delete(target);
+      response = yield* sendSoap(yield* loadSession(cwd, target), apexCode);
+    }
+    if (response.status !== 200) {
+      return yield* apiError(
+        xmlText(response.text, "faultstring") ?? `Salesforce answered HTTP ${response.status}.`,
+      );
+    }
+    const result = parseExecuteAnonymous(response.text);
+    if (result === null) return yield* invalidResponse(response.text.slice(0, 500));
+    return result;
+  });
+
   const run = Effect.fn("SalesforceDataService.run")(function* (
     input: SalesforceDataRequest,
   ): Effect.fn.Return<SalesforceDataResult, SalesforceError> {
     const { cwd, target } = input;
+    if (input.type === "executeAnonymous") {
+      return yield* executeAnonymous(cwd, target, input.apexCode);
+    }
     if (input.type === "delete") {
       const session = yield* loadSession(cwd, target);
       const body = yield* request(

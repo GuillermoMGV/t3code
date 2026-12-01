@@ -38,6 +38,7 @@ import { CSS } from "@dnd-kit/utilities";
 import {
   Smartphone,
   CloudDownload,
+  CodeXml,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -148,6 +149,7 @@ export interface RightPanelTabsProps {
   onAddSideChat?: (() => void) | undefined;
   /** Fork-only Salesforce Export panel; absent outside threads. */
   onAddSalesforceExport?: (() => void) | undefined;
+  onAddExecuteAnonymous?: (() => void) | undefined;
   salesforceExportAvailable?: boolean;
   browserAvailable: boolean;
   terminalAvailable: boolean;
@@ -333,6 +335,7 @@ function RightPanelEmptyState(props: {
   /** Absent where side chats are not offered. */
   onAddSideChat?: (() => void) | undefined;
   onAddSalesforceExport?: (() => void) | undefined;
+  onAddExecuteAnonymous?: (() => void) | undefined;
   salesforceExportAvailable: boolean;
   browserAvailable: boolean;
   terminalAvailable: boolean;
@@ -427,6 +430,19 @@ function RightPanelEmptyState(props: {
             available: props.salesforceExportAvailable,
             disabledReason: SURFACE_UNAVAILABLE_HINTS.salesforceExport,
             onClick: props.onAddSalesforceExport,
+          },
+        ]
+      : []),
+    ...(props.onAddExecuteAnonymous
+      ? [
+          {
+            label: "Execute Anonymous",
+            description: "Run anonymous Apex in this thread's org and read the debug log.",
+            icon: CodeXml,
+            shortcut: "A",
+            available: props.salesforceExportAvailable,
+            disabledReason: SURFACE_UNAVAILABLE_HINTS.salesforceExport,
+            onClick: props.onAddExecuteAnonymous,
           },
         ]
       : []),
@@ -619,6 +635,8 @@ function surfaceTitle(
       return "Side chat";
     case "salesforce-export":
       return "Salesforce Export";
+    case "salesforce-anonymous":
+      return "Execute Anonymous";
     case "preview": {
       const snapshot = surface.resourceId ? sessions[surface.resourceId] : null;
       if (!snapshot || snapshot.navStatus._tag === "Idle") return "Browser";
@@ -709,6 +727,8 @@ function SurfaceIcon({
       return <PullRequestGlyph.link className="size-3 shrink-0" />;
     case "salesforce-export":
       return <CloudDownload className="size-3 shrink-0" />;
+    case "salesforce-anonymous":
+      return <CodeXml className="size-3 shrink-0" />;
     case "side-chat":
       return <SideChatTabIcon environmentId={environmentId} threadId={surface.threadId} />;
     case "device":
@@ -1198,6 +1218,18 @@ export function RightPanelTabs(props: RightPanelTabsProps) {
           },
         ]
       : []),
+    ...(props.onAddExecuteAnonymous
+      ? [
+          {
+            label: "Execute Anonymous",
+            icon: CodeXml,
+            shortcut: "A",
+            available: props.salesforceExportAvailable === true,
+            disabledReason: SURFACE_DISABLED_REASONS.salesforceExport,
+            onClick: props.onAddExecuteAnonymous,
+          },
+        ]
+      : []),
   ] as const;
 
   const handleAddSurfaceMenuKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
@@ -1585,6 +1617,7 @@ export function RightPanelTabs(props: RightPanelTabsProps) {
             onAddDevice={props.onAddDevice}
             onAddSideChat={props.onAddSideChat}
             onAddSalesforceExport={props.onAddSalesforceExport}
+            onAddExecuteAnonymous={props.onAddExecuteAnonymous}
             salesforceExportAvailable={props.salesforceExportAvailable === true}
             browserAvailable={props.browserAvailable}
             terminalAvailable={props.terminalAvailable}

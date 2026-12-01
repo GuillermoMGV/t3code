@@ -38,6 +38,11 @@ const SalesforceExportPanel = lazy(() =>
     default: module.SalesforceExportPanel,
   })),
 );
+const ExecuteAnonymousPanel = lazy(() =>
+  import("../salesforceAnonymous/ExecuteAnonymousPanel").then((module) => ({
+    default: module.ExecuteAnonymousPanel,
+  })),
+);
 
 type RightPanelTerminalProps = Omit<
   PersistentThreadTerminalPanelProps,
@@ -209,6 +214,15 @@ export function RightPanelSurfaceContent(props: {
       return (
         <Suspense fallback={null}>
           <SalesforceExportPanel
+            environmentId={props.environmentId}
+            cwd={props.files.workspaceRoot ?? null}
+          />
+        </Suspense>
+      );
+    case "salesforce-anonymous":
+      return (
+        <Suspense fallback={null}>
+          <ExecuteAnonymousPanel
             environmentId={props.environmentId}
             cwd={props.files.workspaceRoot ?? null}
           />

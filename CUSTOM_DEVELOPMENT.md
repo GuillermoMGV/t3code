@@ -86,7 +86,7 @@ Trucos que ahorran tiempo:
 | `docs/personal/install-windows.ps1`     | Cierra la app, copia los datos, instala, comprueba la versión y la reabre (proceso aparte).     |
 | `docs/personal/mock-issue-trackers.mjs` | APIs de Linear y Jira simuladas para probar la integración sin credenciales reales (ver abajo). |
 | `docs/personal/mock-slack.mjs`          | API de Slack simulada para probar «Remind» y las menciones sin tocar Slack real.                |
-| `docs/personal/mock-salesforce-api.mjs` | REST API de Salesforce simulada para probar Salesforce Export sin tocar una org (ver abajo).    |
+| `docs/personal/mock-salesforce-api.mjs` | API de Salesforce simulada para probar Salesforce Export y Execute Anonymous sin tocar una org. |
 
 ## Personalizaciones del fork
 
@@ -356,6 +356,35 @@ Qué hace: una pestaña **Salesforce Export** en el panel derecho del hilo (junt
 Probar sin org real: `node docs/personal/mock-salesforce-api.mjs` (puerto 4569, `MOCK_SALESFORCE_PORT` lo cambia; 4.500 cuentas en páginas de 2.000 con 400 ms de retardo, plan, describe de Account, error con `FORM` y un borrado que falla de cada lote) y arranca dev con `$env:T3CODE_SALESFORCE_API_URL = 'http://127.0.0.1:4569'`: con esa variable el servicio no llama a `sf org display` y **todas** las peticiones van al mock, aunque la org del hilo sea real. Comprueba primero que la tabla muestra «Mock Account …» antes de probar un borrado. Probado así (proyecto DX temporal con `target-org` = `Properti DEV` y luego `PROPERTI PROD`): exportación con LIMIT, paginación hasta 4.500, Stop a 2.000, filtro, ocultar columnas vacías, plan, field info, error de SOQL, borrado de 333 registros en 2 lotes con 2 fallos informados, aviso de producción (cancelado), historial por org, mensaje sin proyecto DX y atajo `E`. Tests: `vp test run apps/server/src/salesforce/SalesforceDataService.test.ts apps/web/src/components/salesforceExport/salesforceExport.logic.test.ts`.
 
 Limitaciones: sin autocompletado de campos mientras se escribe (solo insertar desde Field info); los resultados son uno por panel, no por pestaña de consulta; no hay exportación Bulk API, así que el máximo práctico son 50.000 registros; no está en la app móvil ni en la paleta de comandos. Copiar y descargar no se probaron en el navegador integrado (la lógica de formatos sí tiene tests). No se ha ejecutado contra una org real.
+
+### Execute Anonymous en el panel derecho
+
+Qué hace: una pestaña **Execute Anonymous** en el panel derecho del hilo (atajo `A` en el selector), como la ventana «Execute Anonymous» de la Developer Console. Se pega o escribe un script Apex, se ejecuta en la **org por defecto del hilo** (la misma que usa Salesforce Export) y debajo aparece el resultado y el debug log. Sin proyecto DX, sin `sf` o sin org, explica qué falta.
+
+- **Editor:** el script se conserva entre sesiones (`localStorage`, `t3code:salesforce-anonymous:v1`, compartido por todos los hilos). «Execute» o `Ctrl+Enter` lo ejecuta; «Clear» lo vacía; «History» guarda los 20 últimos scripts ejecutados.
+- **Resultado:** verde «Executed successfully» con el tiempo; en rojo «Compile error at line X, column Y» con el problema, o «Exception at line X» con el mensaje y la pila. «Go to line» coloca el cursor en esa posición del editor.
+- **Debug log:** el log completo, con los niveles por defecto de la Developer Console (Apex Code y System en DEBUG, el resto en INFO). «Debug only» deja solo las llamadas a `System.debug` como `[línea] NIVEL mensaje`; «Filter» deja las líneas que contienen todas las palabras; se puede copiar o descargar como `.log`. Si pasa de 2.000.000 de caracteres se corta (`MAX_DEBUG_LOG_LENGTH`) y se avisa.
+- **Producción:** si la org es de producción (o Dev Hub) pide confirmación antes de ejecutar.
+- **Cómo llama a la API:** igual que `sf apex run`, por la API SOAP de Apex (`POST /services/Soap/s/<versión>/<orgId>`, `SOAPAction: executeAnonymous`, cabecera `DebuggingHeader`), que es la única que devuelve el log junto al resultado. Reutiliza la sesión de Salesforce Export (`sf org display`) y el RPC `salesforce.data` con un tipo nuevo `executeAnonymous`; ante `INVALID_SESSION_ID` renueva la sesión una vez. El token no sale del servidor (test incluido).
+
+| Parte | Archivos nuevos                                                                                                                                                                                                                            |
+| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Web   | `apps/web/src/components/salesforceAnonymous/ExecuteAnonymousPanel.tsx`, `executeAnonymousStore.ts`, `executeAnonymous.logic.ts` (+ test), `components/salesforceExport/SalesforceOrgGate.tsx` (mensaje «falta org» compartido con Export) |
+
+| Toca                                                         | Qué añade                                                                                    |
+| ------------------------------------------------------------ | -------------------------------------------------------------------------------------------- |
+| `apps/web/src/rightPanelStore.ts`                            | tipo `salesforce-anonymous` (lista de tipos, unión de superficies y `singletonSurface`)      |
+| `apps/web/src/closedViewStore.ts`                            | `salesforce-anonymous` válido al reabrir una pestaña cerrada                                 |
+| `apps/web/src/components/RightPanelTabs.tsx`                 | icono `CodeXml`, prop `onAddExecuteAnonymous`, entrada en los dos selectores, título e icono |
+| `apps/web/src/components/chat/RightPanelSurfaceContent.tsx`  | import diferido del panel y su `case`                                                        |
+| `apps/web/src/components/ChatView.tsx`                       | `onAddExecuteAnonymous` en `ChatRightPanel`                                                  |
+| `packages/contracts/src/salesforce.ts` (fork)                | petición `executeAnonymous` y `SalesforceExecuteAnonymousResult`                             |
+| `apps/server/src/salesforce/SalesforceDataService.ts` (fork) | sobre SOAP, lectura de la respuesta y renovación de sesión                                   |
+| `docs/personal/mock-salesforce-api.mjs` (fork)               | `executeAnonymous` simulado                                                                  |
+
+Probar sin org real: el mismo mock que Salesforce Export (`node docs/personal/mock-salesforce-api.mjs` y `$env:T3CODE_SALESFORCE_API_URL = 'http://127.0.0.1:4569'`). Convierte cada `System.debug('texto')` en una línea `USER_DEBUG`, falla al «compilar» una línea que contenga `oops` y lanza una excepción en una línea con `throw`. Tests: `vp test run apps/server/src/salesforce/SalesforceDataService.test.ts apps/web/src/components/salesforceAnonymous/executeAnonymous.logic.test.ts`.
+
+Limitaciones: niveles de log fijos (sin selector); no hay resaltado de sintaxis ni autocompletado; un script en ejecución no se puede cancelar (el servidor espera hasta 10 minutos); no está en la app móvil ni en la paleta de comandos.
 
 ### Tarjetas de tickets y PR bajo las respuestas del agente
 

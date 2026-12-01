@@ -24,6 +24,7 @@ const RIGHT_PANEL_KINDS = [
   "side-chat",
   // Fork-only Salesforce Export panel; see CUSTOM_DEVELOPMENT.md.
   "salesforce-export",
+  "salesforce-anonymous",
 ] as const;
 export type RightPanelKind = (typeof RIGHT_PANEL_KINDS)[number];
 
@@ -81,7 +82,8 @@ export type RightPanelSurface =
     }
   | { id: "pull-requests"; kind: "pull-requests" }
   | { id: `side-chat:${string}`; kind: "side-chat"; threadId: ThreadId }
-  | { id: "salesforce-export"; kind: "salesforce-export" };
+  | { id: "salesforce-export"; kind: "salesforce-export" }
+  | { id: "salesforce-anonymous"; kind: "salesforce-anonymous" };
 
 const RIGHT_PANEL_STORAGE_KEY = "t3code:right-panel-state:v2";
 const RIGHT_PANEL_STORAGE_VERSION = 14;
@@ -230,6 +232,8 @@ const singletonSurface = (
       return { id: "device", kind };
     case "salesforce-export":
       return { id: "salesforce-export", kind };
+    case "salesforce-anonymous":
+      return { id: "salesforce-anonymous", kind };
   }
 };
 

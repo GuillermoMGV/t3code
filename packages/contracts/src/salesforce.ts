@@ -156,6 +156,9 @@ export function matchesSalesforceTarget(org: SalesforceOrg, target: string): boo
 /** An sObject or Tooling API type name, such as `Account` or `Custom__c`. */
 export const SalesforceSObjectName = Schema.String.check(Schema.isPattern(/^[A-Za-z]\w{0,79}$/));
 
+/** Longest anonymous Apex block T3 Code sends; Salesforce rejects anything past its own limit. */
+const SALESFORCE_APEX_MAX_LENGTH = 1_000_000;
+
 /** The most IDs one delete call takes; the REST API's sObject Collections limit. */
 export const SALESFORCE_DELETE_BATCH_SIZE = 200;
 
@@ -202,6 +205,15 @@ export const SalesforceDataRequest = Schema.Union([
       Schema.isMaxLength(SALESFORCE_DELETE_BATCH_SIZE),
     ),
   }),
+  // Fork-only Execute Anonymous panel.
+  Schema.Struct({
+    type: Schema.Literal("executeAnonymous"),
+    ...SalesforceDataTarget,
+    apexCode: Schema.String.check(
+      Schema.isMinLength(1),
+      Schema.isMaxLength(SALESFORCE_APEX_MAX_LENGTH),
+    ),
+  }),
 ]);
 export type SalesforceDataRequest = typeof SalesforceDataRequest.Type;
 
@@ -238,7 +250,24 @@ export const SalesforceFieldInfo = Schema.Struct({
 });
 export type SalesforceFieldInfo = typeof SalesforceFieldInfo.Type;
 
+export const SalesforceExecuteAnonymousResult = Schema.Struct({
+  type: Schema.Literal("executeAnonymous"),
+  compiled: Schema.Boolean,
+  success: Schema.Boolean,
+  /** 1-based position of the compile problem or exception; null when Salesforce gives none. */
+  line: Schema.NullOr(Schema.Number),
+  column: Schema.NullOr(Schema.Number),
+  compileProblem: Schema.NullOr(Schema.String),
+  exceptionMessage: Schema.NullOr(Schema.String),
+  exceptionStackTrace: Schema.NullOr(Schema.String),
+  debugLog: Schema.String,
+  /** The log was cut to keep the response small. */
+  debugLogTruncated: Schema.Boolean,
+});
+export type SalesforceExecuteAnonymousResult = typeof SalesforceExecuteAnonymousResult.Type;
+
 export const SalesforceDataResult = Schema.Union([
+  SalesforceExecuteAnonymousResult,
   SalesforceQueryPage,
   Schema.Struct({ type: Schema.Literal("explain"), plans: Schema.Array(SalesforceQueryPlan) }),
   Schema.Struct({

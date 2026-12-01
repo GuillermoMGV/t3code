@@ -1,5 +1,5 @@
-// Minimal mock of the Salesforce REST API (port 4569) for checking the Salesforce Export panel
-// without touching a real org. Start the dev server with T3CODE_SALESFORCE_API_URL pointing here.
+// Minimal mock of the Salesforce REST API (port 4569) for checking the Salesforce Export and
+// Execute Anonymous panels without touching a real org. Start the dev server with T3CODE_SALESFORCE_API_URL pointing here.
 // See CUSTOM_DEVELOPMENT.md, "Personalizaciones del fork". MOCK_SALESFORCE_PORT moves it.
 import * as NodeHttp from "node:http";
 
@@ -90,8 +90,80 @@ function send(response, status, body) {
   response.end(JSON.stringify(body));
 }
 
+const decodeXml = (text) =>
+  text
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&amp;/g, "&");
+const escapeXml = (text) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+/**
+ * Fakes `executeAnonymous`: "compile" fails on a line containing `oops`, `throw` raises an
+ * exception and every System.debug('...') literal becomes a USER_DEBUG line of the log.
+ */
+function executeAnonymous(body) {
+  const session = /<apex:sessionId>([^<]*)<\/apex:sessionId>/.exec(body)?.[1];
+  if (session !== "mock-token") {
+    return {
+      status: 500,
+      xml: `<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/"><soapenv:Body><soapenv:Fault><faultcode>sf:INVALID_SESSION_ID</faultcode><faultstring>INVALID_SESSION_ID: Invalid Session ID found in SessionHeader</faultstring></soapenv:Fault></soapenv:Body></soapenv:Envelope>`,
+    };
+  }
+  const code = decodeXml(/<apexcode>([\s\S]*)<\/apexcode>/.exec(body)?.[1] ?? "");
+  const lines = code.split("\n");
+  const compileLine = lines.findIndex((line) => line.includes("oops"));
+  const throwLine = lines.findIndex((line) => /\bthrow\b/.test(line));
+  const nil = (tag) => `<${tag} xsi:nil="true"/>`;
+  let result;
+  const log = [
+    "62.0 APEX_CODE,DEBUG;APEX_PROFILING,INFO;CALLOUT,INFO;DB,INFO;SYSTEM,DEBUG;VALIDATION,INFO;VISUALFORCE,INFO;WORKFLOW,INFO",
+    ...lines.map((line) => `Execute Anonymous: ${line}`),
+    "12:00:00.0 (1000000)|USER_INFO|[EXTERNAL]|005000000000001|dev@example.com|(GMT+01:00)",
+    "12:00:00.0 (1100000)|EXECUTION_STARTED",
+    "12:00:00.0 (1200000)|CODE_UNIT_STARTED|[EXTERNAL]|execute_anonymous_apex",
+  ];
+  if (compileLine >= 0) {
+    result = `<column>${lines[compileLine].indexOf("oops") + 1}</column><compileProblem>Unexpected token &apos;oops&apos;.</compileProblem><compiled>false</compiled>${nil("exceptionMessage")}${nil("exceptionStackTrace")}<line>${compileLine + 1}</line><success>false</success>`;
+    log.length = 0;
+  } else {
+    lines.forEach((line, index) => {
+      for (const match of line.matchAll(/System\.debug\(\s*'([^']*)'\s*\)/g)) {
+        log.push(`12:00:00.0 (${2000000 + index})|USER_DEBUG|[${index + 1}]|DEBUG|${match[1]}`);
+      }
+    });
+    log.push("12:00:00.0 (3000000)|SOQL_EXECUTE_BEGIN|[1]|Aggregations:0|SELECT Id FROM Account");
+    if (throwLine >= 0) {
+      log.push(`12:00:00.0 (4000000)|FATAL_ERROR|System.NullPointerException: mock failure`);
+      result = `<column>1</column>${nil("compileProblem")}<compiled>true</compiled><exceptionMessage>System.NullPointerException: mock failure</exceptionMessage><exceptionStackTrace>AnonymousBlock: line ${throwLine + 1}, column 1</exceptionStackTrace><line>${throwLine + 1}</line><success>false</success>`;
+    } else {
+      result = `<column>-1</column>${nil("compileProblem")}<compiled>true</compiled>${nil("exceptionMessage")}${nil("exceptionStackTrace")}<line>-1</line><success>true</success>`;
+    }
+    log.push("12:00:00.0 (5000000)|CODE_UNIT_FINISHED|execute_anonymous_apex");
+    log.push("12:00:00.0 (5100000)|EXECUTION_FINISHED");
+  }
+  return {
+    status: 200,
+    xml: `<?xml version="1.0" encoding="UTF-8"?><soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns="http://soap.sforce.com/2006/08/apex" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><soapenv:Header><DebuggingInfo><debugLog>${escapeXml(log.join("\n"))}</debugLog></DebuggingInfo></soapenv:Header><soapenv:Body><executeAnonymousResponse><result>${result}</result></executeAnonymousResponse></soapenv:Body></soapenv:Envelope>`,
+  };
+}
+
 const server = NodeHttp.createServer((request, response) => {
   const url = new URL(request.url ?? "/", `http://localhost:${PORT}`);
+  if (request.method === "POST" && /^\/services\/Soap\/s\//.test(url.pathname)) {
+    let body = "";
+    request.on("data", (chunk) => (body += chunk));
+    request.on("end", () => {
+      console.log("POST", url.pathname, request.headers.soapaction);
+      const { status, xml } = executeAnonymous(body);
+      setTimeout(() => {
+        response.writeHead(status, { "content-type": "text/xml" });
+        response.end(xml);
+      }, PAGE_DELAY_MS);
+    });
+    return;
+  }
   if (request.headers.authorization !== "Bearer mock-token") {
     return send(response, 401, [
       { message: "Session expired or invalid", errorCode: "INVALID_SESSION_ID" },

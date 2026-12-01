@@ -8,14 +8,19 @@ import * as SalesforceDataService from "./SalesforceDataService.ts";
 
 const INSTANCE = "https://acme--qa.sandbox.my.salesforce.com";
 
+interface HarnessRequest {
+  readonly method: string;
+  readonly url: URL;
+  readonly token: string;
+  readonly soapAction: string;
+  readonly body: string;
+}
+
 /** Runs the service against fake `sf` and HTTP; `respond` answers each request in order. */
-function harness(
-  respond: (request: { method: string; url: URL; token: string }) => Response,
-  { hiddenSecrets = false } = {},
-) {
+function harness(respond: (request: HarnessRequest) => Response, { hiddenSecrets = false } = {}) {
   const tokens = ["token-1", "token-2"];
   let displays = 0;
-  const requests: Array<{ method: string; url: URL; token: string }> = [];
+  const requests: Array<HarnessRequest> = [];
   const runner = Layer.mock(ProcessRunner.ProcessRunner)({
     run: (input) => {
       const showToken = input.args[1] === "auth";
@@ -53,6 +58,8 @@ function harness(
         method: request.method,
         url: new URL(request.url),
         token: request.headers.authorization ?? "",
+        soapAction: request.headers.soapaction ?? "",
+        body: request.body._tag === "Uint8Array" ? new TextDecoder().decode(request.body.body) : "",
       };
       requests.push(entry);
       return Effect.succeed(HttpClientResponse.fromWeb(request, respond(entry)));
@@ -182,6 +189,93 @@ describe("SalesforceDataService", () => {
           { id: "001000000000002AAA", success: false, error: "entity is deleted" },
         ],
       });
+    }).pipe(Effect.provide(layer));
+  });
+
+  const soapResult = (result: string, log = "") =>
+    new Response(
+      `<?xml version="1.0" encoding="UTF-8"?><soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns="http://soap.sforce.com/2006/08/apex" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><soapenv:Header><DebuggingInfo><debugLog>${log}</debugLog></DebuggingInfo></soapenv:Header><soapenv:Body><executeAnonymousResponse><result>${result}</result></executeAnonymousResponse></soapenv:Body></soapenv:Envelope>`,
+      { headers: { "content-type": "text/xml" } },
+    );
+
+  it.effect("executes anonymous Apex through SOAP and returns the debug log", () => {
+    const { layer, requests } = harness(() =>
+      soapResult(
+        '<column>-1</column><compileProblem xsi:nil="true"/><compiled>true</compiled><exceptionMessage xsi:nil="true"/><exceptionStackTrace xsi:nil="true"/><line>-1</line><success>true</success>',
+        "62.0 APEX_CODE,DEBUG\n12:00:00.1 (1)|USER_DEBUG|[1]|DEBUG|a &lt; b &amp;&amp; c",
+      ),
+    );
+    return Effect.gen(function* () {
+      const service = yield* SalesforceDataService.SalesforceDataService;
+      const result = yield* service.run({
+        type: "executeAnonymous",
+        ...target,
+        apexCode: "System.debug('a < b && c');",
+      });
+      assert.strictEqual(requests[0]?.method, "POST");
+      assert.strictEqual(requests[0]?.url.pathname, "/services/Soap/s/61.0");
+      assert.strictEqual(requests[0]?.soapAction, "executeAnonymous");
+      assert.include(requests[0]?.body, "<apex:sessionId>token-1</apex:sessionId>");
+      assert.include(
+        requests[0]?.body,
+        "<apexcode>System.debug(&apos;a &lt; b &amp;&amp; c&apos;);</apexcode>",
+      );
+      assert.deepStrictEqual(result, {
+        type: "executeAnonymous",
+        compiled: true,
+        success: true,
+        line: null,
+        column: null,
+        compileProblem: null,
+        exceptionMessage: null,
+        exceptionStackTrace: null,
+        debugLog: "62.0 APEX_CODE,DEBUG\n12:00:00.1 (1)|USER_DEBUG|[1]|DEBUG|a < b && c",
+        debugLogTruncated: false,
+      });
+      assert.notInclude(JSON.stringify(result), "token-1");
+    }).pipe(Effect.provide(layer));
+  });
+
+  it.effect("reports compile problems and exceptions with their position", () => {
+    const { layer } = harness(() =>
+      soapResult(
+        "<column>12</column><compileProblem>Unexpected token &apos;)&apos;.</compileProblem><compiled>false</compiled><exceptionMessage/><exceptionStackTrace/><line>3</line><success>false</success>",
+      ),
+    );
+    return Effect.gen(function* () {
+      const service = yield* SalesforceDataService.SalesforceDataService;
+      const result = yield* service.run({ type: "executeAnonymous", ...target, apexCode: "x(" });
+      assert.deepInclude(result, {
+        compiled: false,
+        success: false,
+        line: 3,
+        column: 12,
+        compileProblem: "Unexpected token ')'.",
+        exceptionMessage: null,
+        debugLog: "",
+      });
+    }).pipe(Effect.provide(layer));
+  });
+
+  it.effect("refreshes an expired SOAP session once and surfaces other faults", () => {
+    const fault = (code: string, message: string) =>
+      new Response(
+        `<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/"><soapenv:Body><soapenv:Fault><faultcode>sf:${code}</faultcode><faultstring>${message}</faultstring></soapenv:Fault></soapenv:Body></soapenv:Envelope>`,
+        { status: 500 },
+      );
+    const { layer, requests } = harness(({ body }) =>
+      body.includes("token-1")
+        ? fault("INVALID_SESSION_ID", "INVALID_SESSION_ID: Invalid Session ID")
+        : fault("INSUFFICIENT_ACCESS", "INSUFFICIENT_ACCESS: no Author Apex permission"),
+    );
+    return Effect.gen(function* () {
+      const service = yield* SalesforceDataService.SalesforceDataService;
+      const error = yield* service
+        .run({ type: "executeAnonymous", ...target, apexCode: "Integer i;" })
+        .pipe(Effect.flip);
+      assert.strictEqual(requests.length, 2);
+      assert.include(requests[1]?.body, "token-2");
+      assert.strictEqual(error.detail, "INSUFFICIENT_ACCESS: no Author Apex permission");
     }).pipe(Effect.provide(layer));
   });
 });

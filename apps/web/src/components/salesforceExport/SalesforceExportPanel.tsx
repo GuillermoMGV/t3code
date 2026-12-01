@@ -55,12 +55,8 @@ import {
 import { Switch } from "../ui/switch";
 import { Textarea } from "../ui/textarea";
 import { toastManager } from "../ui/toast";
-import { SalesforceTypeBadge, useSalesforce } from "../chat/SalesforceOrgParts";
-import {
-  currentSalesforceOrg,
-  isProductionOrg,
-  salesforceOrgName,
-} from "../chat/salesforceOrgs.logic";
+import { SalesforceTypeBadge } from "../chat/SalesforceOrgParts";
+import { isProductionOrg, salesforceOrgName } from "../chat/salesforceOrgs.logic";
 import {
   chunk,
   collectColumns,
@@ -78,6 +74,7 @@ import {
   type ExportRow,
 } from "./salesforceExport.logic";
 import { SalesforceExportTable } from "./SalesforceExportTable";
+import { SalesforceOrgGate } from "./SalesforceOrgGate";
 import { useSalesforceExportStore } from "./salesforceExportStore";
 
 // Fork-only Salesforce Export panel, modeled on Salesforce Inspector's Data Export; see
@@ -118,46 +115,27 @@ export function SalesforceExportPanel({
   environmentId: EnvironmentId;
   cwd: string | null;
 }) {
-  const salesforce = useSalesforce(environmentId, cwd);
-  const state = salesforce.state;
-  const org = state === null ? null : currentSalesforceOrg(state);
-
-  if (cwd === null || state === null || org === null) {
-    const message =
-      cwd === null
-        ? "Open a project thread to export Salesforce data."
-        : state === null || state.loading
-          ? "Loading Salesforce orgs…"
-          : !state.isDxProject
-            ? "This workspace is not a Salesforce DX project (no sfdx-project.json)."
-            : state.cli !== null && !state.cli.installed
-              ? "Install the Salesforce CLI (sf) to export data."
-              : "No org is connected to this thread. Pick one in the Salesforce row of the thread details panel, then come back.";
-    return (
-      <div className="flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center">
-        <CloudIcon aria-hidden className="size-6 text-muted-foreground" />
-        <p className="max-w-80 text-sm text-muted-foreground">{message}</p>
-      </div>
-    );
-  }
-
   return (
-    <SalesforceExportWorkbench
-      key={org.username}
-      environmentId={environmentId}
-      cwd={cwd}
-      org={org}
-      openRecord={(recordId) => {
-        toastManager.add({
-          type: "info",
-          title: `Opening ${recordId} in ${salesforceOrgName(org)}…`,
-        });
-        void salesforce.run(
-          { type: "open", cwd, target: org.alias ?? org.username, recordId },
-          "Could not open the record",
-        );
-      }}
-    />
+    <SalesforceOrgGate environmentId={environmentId} cwd={cwd} action="export Salesforce data">
+      {({ cwd, org, salesforce }) => (
+        <SalesforceExportWorkbench
+          key={org.username}
+          environmentId={environmentId}
+          cwd={cwd}
+          org={org}
+          openRecord={(recordId) => {
+            toastManager.add({
+              type: "info",
+              title: `Opening ${recordId} in ${salesforceOrgName(org)}…`,
+            });
+            void salesforce.run(
+              { type: "open", cwd, target: org.alias ?? org.username, recordId },
+              "Could not open the record",
+            );
+          }}
+        />
+      )}
+    </SalesforceOrgGate>
   );
 }
 
