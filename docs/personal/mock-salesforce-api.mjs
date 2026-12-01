@@ -128,12 +128,61 @@ function executeAnonymous(body) {
     result = `<column>${lines[compileLine].indexOf("oops") + 1}</column><compileProblem>Unexpected token &apos;oops&apos;.</compileProblem><compiled>false</compiled>${nil("exceptionMessage")}${nil("exceptionStackTrace")}<line>${compileLine + 1}</line><success>false</success>`;
     log.length = 0;
   } else {
+    // [SELECT …] returns 5 rows; insert/update/delete/upsert x DML 1 row of an Account; an
+    // insert of a Contact also fires a ContactTrigger that runs one query.
+    let soql = 0;
+    let dml = 0;
     lines.forEach((line, index) => {
+      const at = `12:00:00.0 (${2000000 + index})`;
+      for (const match of line.matchAll(/\[\s*(SELECT[^\]]*)\]/gi)) {
+        soql += 1;
+        log.push(`${at}|SOQL_EXECUTE_BEGIN|[${index + 1}]|Aggregations:0|${match[1].trim()}`);
+        log.push(`${at}|SOQL_EXECUTE_END|[${index + 1}]|Rows:5`);
+      }
+      for (const match of line.matchAll(/\b(insert|update|delete|upsert)\s+(\w+)/gi)) {
+        dml += 1;
+        const op = match[1][0].toUpperCase() + match[1].slice(1).toLowerCase();
+        const type = /contact/i.test(match[2]) ? "Contact" : "Account";
+        log.push(`${at}|DML_BEGIN|[${index + 1}]|Op:${op}|Type:${type}|Rows:1`);
+        if (type === "Contact" && op === "Insert") {
+          soql += 1;
+          const unit =
+            "01q000000000001|ContactTrigger on Contact trigger event BeforeInsert|__sfdc_trigger/ContactTrigger";
+          log.push(`${at}|CODE_UNIT_STARTED|[EXTERNAL]|${unit}`);
+          log.push(
+            `${at}|SOQL_EXECUTE_BEGIN|[7]|Aggregations:0|SELECT Id, OwnerId FROM Account WHERE Id IN :accountIds`,
+          );
+          log.push(`${at}|SOQL_EXECUTE_END|[7]|Rows:1`);
+          log.push(
+            `${at}|CODE_UNIT_FINISHED|ContactTrigger on Contact trigger event BeforeInsert|__sfdc_trigger/ContactTrigger`,
+          );
+        }
+        log.push(`${at}|DML_END|[${index + 1}]`);
+      }
       for (const match of line.matchAll(/System\.debug\(\s*'([^']*)'\s*\)/g)) {
-        log.push(`12:00:00.0 (${2000000 + index})|USER_DEBUG|[${index + 1}]|DEBUG|${match[1]}`);
+        log.push(`${at}|USER_DEBUG|[${index + 1}]|DEBUG|${match[1]}`);
       }
     });
-    log.push("12:00:00.0 (3000000)|SOQL_EXECUTE_BEGIN|[1]|Aggregations:0|SELECT Id FROM Account");
+    log.push(
+      "12:00:00.0 (4500000)|CUMULATIVE_LIMIT_USAGE",
+      "12:00:00.0 (4500000)|LIMIT_USAGE_FOR_NS|(default)|",
+      `  Number of SOQL queries: ${soql} out of 100`,
+      `  Number of query rows: ${soql * 5} out of 50000`,
+      "  Number of SOSL queries: 0 out of 20",
+      `  Number of DML statements: ${dml} out of 150`,
+      "  Number of Publish Immediate DML: 0 out of 150",
+      `  Number of DML rows: ${dml} out of 10000`,
+      `  Maximum CPU time: ${40 + soql * 12} out of 10000`,
+      "  Maximum heap size: 0 out of 6000000",
+      "  Number of callouts: 0 out of 100",
+      "  Number of Email Invocations: 0 out of 10",
+      "  Number of future calls: 0 out of 50",
+      "  Number of queueable jobs added to the queue: 0 out of 50",
+      "  Number of Mobile Apex push calls: 0 out of 10",
+      "",
+      "12:00:00.0 (4500000)|CUMULATIVE_LIMIT_USAGE_END",
+      "",
+    );
     if (throwLine >= 0) {
       log.push(`12:00:00.0 (4000000)|FATAL_ERROR|System.NullPointerException: mock failure`);
       result = `<column>1</column>${nil("compileProblem")}<compiled>true</compiled><exceptionMessage>System.NullPointerException: mock failure</exceptionMessage><exceptionStackTrace>AnonymousBlock: line ${throwLine + 1}, column 1</exceptionStackTrace><line>${throwLine + 1}</line><success>false</success>`;

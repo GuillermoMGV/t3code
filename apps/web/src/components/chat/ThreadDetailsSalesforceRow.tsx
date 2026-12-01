@@ -1,23 +1,22 @@
 import type { EnvironmentId, SalesforceOrg, ThreadId } from "@t3tools/contracts";
 import {
-  CheckIcon,
   ChevronDownIcon,
   CloudIcon,
   ListIcon,
   PlusIcon,
   RefreshCwIcon,
-  StarIcon,
   TriangleAlertIcon,
   XIcon,
 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import { cn } from "~/lib/utils";
-import { Menu, MenuItem, MenuPopup, MenuSearchInput, MenuSeparator, MenuTrigger } from "../ui/menu";
+import { Menu, MenuItem, MenuTrigger } from "../ui/menu";
 import { Spinner } from "../ui/spinner";
 import { toastManager } from "../ui/toast";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { SalesforceLoginDialog } from "./SalesforceLoginDialog";
+import { SalesforceOrgMenuPopup } from "./SalesforceOrgMenu";
 import {
   SalesforceConfirmDialog,
   SalesforceStatusDot,
@@ -25,13 +24,7 @@ import {
   useSalesforce,
 } from "./SalesforceOrgParts";
 import { SalesforceOrgsDialog } from "./SalesforceOrgsDialog";
-import {
-  currentSalesforceOrg,
-  favoritesFirst,
-  filterSalesforceOrgs,
-  isProductionOrg,
-  salesforceOrgName,
-} from "./salesforceOrgs.logic";
+import { currentSalesforceOrg, isProductionOrg, salesforceOrgName } from "./salesforceOrgs.logic";
 import { ThreadDetailsControl } from "./ThreadDetailsControl";
 import { ThreadDetailsSection } from "./ThreadDetailsSection";
 import { useOpenSalesforceOrgInBrowser } from "./useOpenSalesforceOrgInBrowser";
@@ -61,7 +54,6 @@ export function ThreadDetailsSalesforceRow({
   separated: boolean;
 }) {
   const salesforce = useSalesforce(environmentId, cwd);
-  const [query, setQuery] = useState("");
   const [manageOpen, setManageOpen] = useState(false);
   const [login, setLogin] = useState<{ reauth: SalesforceOrg | null } | null>(null);
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
@@ -147,11 +139,10 @@ export function ThreadDetailsSalesforceRow({
           : state.loading
             ? "Loading Salesforce orgs…"
             : "No default org";
-  const orgs = favoritesFirst(filterSalesforceOrgs(state.orgs, query), state.favorites);
 
   return section(
     <>
-      <Menu onOpenChange={(open) => !open && setQuery("")}>
+      <Menu>
         <Tooltip>
           <TooltipTrigger
             render={
@@ -193,58 +184,38 @@ export function ThreadDetailsSalesforceRow({
               : "Salesforce default org for this workspace."}
           </TooltipPopup>
         </Tooltip>
-        <MenuPopup align="end" className="w-80">
-          <MenuSearchInput
-            autoFocus
-            busy={state.loading}
-            value={query}
-            onChange={(event) => setQuery(event.currentTarget.value)}
-            onKeyDown={(event) => event.stopPropagation()}
-            placeholder="Switch org"
-            aria-label="Search Salesforce orgs"
-          />
-          <div className="max-h-72 overflow-y-auto">
-            {orgs.map((org) => (
-              <MenuItem
-                key={org.username}
-                disabled={switchingTo !== null}
-                onClick={() => chooseDefault(org)}
-              >
-                {org.username === switchingTo ? (
-                  <Spinner size="xs" tone="muted" aria-label="Connecting" />
-                ) : (
-                  <SalesforceStatusDot org={org} />
-                )}
-                <span className="min-w-0 flex-1 truncate">{salesforceOrgName(org)}</span>
-                {state.favorites.includes(org.username) ? (
-                  <StarIcon aria-label="Favorite" className="fill-current text-warning" />
-                ) : null}
-                <SalesforceTypeBadge type={org.type} />
-                {org.isDefault ? <CheckIcon aria-hidden /> : null}
+        <SalesforceOrgMenuPopup
+          state={state}
+          selectedUsername={current?.username ?? null}
+          busyUsername={switchingTo}
+          placeholder="Switch org"
+          onSelect={chooseDefault}
+          footer={
+            <>
+              {state.login ? (
+                <MenuItem
+                  onClick={() => void run({ type: "cancelLogin", cwd }, "Could not cancel")}
+                >
+                  <XIcon aria-hidden />
+                  Cancel login to {state.login.alias}
+                </MenuItem>
+              ) : (
+                <MenuItem onClick={() => setLogin({ reauth: null })}>
+                  <PlusIcon aria-hidden />
+                  Add org…
+                </MenuItem>
+              )}
+              <MenuItem onClick={() => setManageOpen(true)}>
+                <ListIcon aria-hidden />
+                Manage orgs…
               </MenuItem>
-            ))}
-          </div>
-          <MenuSeparator />
-          {state.login ? (
-            <MenuItem onClick={() => void run({ type: "cancelLogin", cwd }, "Could not cancel")}>
-              <XIcon aria-hidden />
-              Cancel login to {state.login.alias}
-            </MenuItem>
-          ) : (
-            <MenuItem onClick={() => setLogin({ reauth: null })}>
-              <PlusIcon aria-hidden />
-              Add org…
-            </MenuItem>
-          )}
-          <MenuItem onClick={() => setManageOpen(true)}>
-            <ListIcon aria-hidden />
-            Manage orgs…
-          </MenuItem>
-          <MenuItem onClick={refresh}>
-            <RefreshCwIcon aria-hidden />
-            {state.checkingStatus ? "Checking statuses…" : "Check org statuses"}
-          </MenuItem>
-        </MenuPopup>
+              <MenuItem onClick={refresh}>
+                <RefreshCwIcon aria-hidden />
+                {state.checkingStatus ? "Checking statuses…" : "Check org statuses"}
+              </MenuItem>
+            </>
+          }
+        />
       </Menu>
       {current !== null && switchingOrg === null ? (
         <ThreadDetailsControl

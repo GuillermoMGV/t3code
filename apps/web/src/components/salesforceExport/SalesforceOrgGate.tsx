@@ -1,4 +1,4 @@
-import type { EnvironmentId, SalesforceOrg } from "@t3tools/contracts";
+import type { EnvironmentId, SalesforceOrg, SalesforceState } from "@t3tools/contracts";
 import { CloudIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
@@ -21,6 +21,7 @@ export function SalesforceOrgGate({
   children: (context: {
     cwd: string;
     org: SalesforceOrg;
+    state: SalesforceState;
     salesforce: ReturnType<typeof useSalesforce>;
   }) => ReactNode;
 }) {
@@ -28,7 +29,9 @@ export function SalesforceOrgGate({
   const state = salesforce.state;
   const org = state === null ? null : currentSalesforceOrg(state);
 
-  if (cwd !== null && org !== null) return children({ cwd, org, salesforce });
+  if (cwd !== null && state !== null && org !== null) {
+    return children({ cwd, org, state, salesforce });
+  }
 
   const message =
     cwd === null
