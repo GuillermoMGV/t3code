@@ -43,6 +43,11 @@ const ExecuteAnonymousPanel = lazy(() =>
     default: module.ExecuteAnonymousPanel,
   })),
 );
+const AsyncJobsPanel = lazy(() =>
+  import("../salesforceJobs/AsyncJobsPanel").then((module) => ({
+    default: module.AsyncJobsPanel,
+  })),
+);
 
 type RightPanelTerminalProps = Omit<
   PersistentThreadTerminalPanelProps,
@@ -214,6 +219,15 @@ export function RightPanelSurfaceContent(props: {
       return (
         <Suspense fallback={null}>
           <SalesforceExportPanel
+            environmentId={props.environmentId}
+            cwd={props.files.workspaceRoot ?? null}
+          />
+        </Suspense>
+      );
+    case "salesforce-jobs":
+      return (
+        <Suspense fallback={null}>
+          <AsyncJobsPanel
             environmentId={props.environmentId}
             cwd={props.files.workspaceRoot ?? null}
           />

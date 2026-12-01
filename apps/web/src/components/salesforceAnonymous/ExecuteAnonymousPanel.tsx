@@ -2,14 +2,12 @@ import type {
   EnvironmentId,
   SalesforceExecuteAnonymousResult,
   SalesforceOrg,
-  SalesforceState,
 } from "@t3tools/contracts";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import {
-  ChevronDownIcon,
   CircleAlertIcon,
   CircleCheckIcon,
   CodeXmlIcon,
@@ -17,10 +15,9 @@ import {
   DownloadIcon,
   HistoryIcon,
   PlayIcon,
-  RotateCcwIcon,
   Trash2Icon,
 } from "lucide-react";
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 
 import { writeTextToClipboard } from "~/hooks/useCopyToClipboard";
 import { salesforceEnvironment } from "~/state/salesforce";
@@ -49,8 +46,6 @@ import {
 import { Switch } from "../ui/switch";
 import { Textarea } from "../ui/textarea";
 import { toastManager } from "../ui/toast";
-import { SalesforceOrgMenuPopup } from "../chat/SalesforceOrgMenu";
-import { SalesforceStatusDot, SalesforceTypeBadge } from "../chat/SalesforceOrgParts";
 import { isProductionOrg, salesforceOrgName } from "../chat/salesforceOrgs.logic";
 import { formatElapsed } from "../salesforceExport/salesforceExport.logic";
 import { SalesforceOrgGate } from "../salesforceExport/SalesforceOrgGate";
@@ -82,12 +77,12 @@ export function ExecuteAnonymousPanel({
 }) {
   return (
     <SalesforceOrgGate environmentId={environmentId} cwd={cwd} action="run anonymous Apex">
-      {({ cwd, org, state }) => (
+      {({ cwd, org, orgPicker }) => (
         <ExecuteAnonymousWorkbench
           environmentId={environmentId}
           cwd={cwd}
-          threadOrg={org}
-          state={state}
+          org={org}
+          orgPicker={orgPicker}
         />
       )}
     </SalesforceOrgGate>
@@ -97,14 +92,13 @@ export function ExecuteAnonymousPanel({
 function ExecuteAnonymousWorkbench({
   environmentId,
   cwd,
-  threadOrg,
-  state,
+  org,
+  orgPicker,
 }: {
   environmentId: EnvironmentId;
   cwd: string;
-  /** The thread's default org, used unless another one is picked here. */
-  threadOrg: SalesforceOrg;
-  state: SalesforceState;
+  org: SalesforceOrg;
+  orgPicker: ReactNode;
 }) {
   const store = useExecuteAnonymousStore();
   const data = useAtomCommand(salesforceEnvironment.data, { reportFailure: false });
@@ -113,10 +107,6 @@ function ExecuteAnonymousWorkbench({
   const [execution, setExecution] = useState<Execution | null>(null);
   const [confirmProduction, setConfirmProduction] = useState(false);
   const [logFilter, setLogFilter] = useState("");
-  // Only this panel runs in the picked org; the thread keeps its default.
-  const [pickedUsername, setPickedUsername] = useState<string | null>(null);
-  const org = state.orgs.find((item) => item.username === pickedUsername) ?? threadOrg;
-  const followsThread = org.username === threadOrg.username;
 
   const orgName = salesforceOrgName(org);
   const production = isProductionOrg(org);
@@ -199,37 +189,7 @@ function ExecuteAnonymousWorkbench({
       <div className="flex flex-col gap-2 p-3">
         <div className="flex flex-wrap items-center gap-1.5">
           <CodeXmlIcon aria-hidden className="size-4 text-muted-foreground" />
-          <Menu>
-            <MenuTrigger
-              render={
-                <Button variant="ghost" size="xs" aria-label={`Run anonymous Apex in ${orgName}`} />
-              }
-            >
-              <SalesforceStatusDot org={org} />
-              <span className="min-w-0 truncate font-medium">{orgName}</span>
-              <SalesforceTypeBadge type={org.type} />
-              <ChevronDownIcon aria-hidden />
-            </MenuTrigger>
-            <SalesforceOrgMenuPopup
-              state={state}
-              selectedUsername={org.username}
-              placeholder="Run in org"
-              onSelect={(picked) =>
-                setPickedUsername(picked.username === threadOrg.username ? null : picked.username)
-              }
-              footer={
-                followsThread ? null : (
-                  <MenuItem onClick={() => setPickedUsername(null)}>
-                    <RotateCcwIcon aria-hidden />
-                    Use the thread&apos;s org ({salesforceOrgName(threadOrg)})
-                  </MenuItem>
-                )
-              }
-            />
-          </Menu>
-          {followsThread ? null : (
-            <span className="text-xs text-muted-foreground">not the thread&apos;s org</span>
-          )}
+          {orgPicker}
           <div className="ms-auto flex items-center gap-1">
             <Menu>
               <MenuTrigger render={<Button variant="outline" size="xs" />}>

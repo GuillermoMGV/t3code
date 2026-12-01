@@ -103,6 +103,156 @@ const escapeXml = (text) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").re
  * Fakes `executeAnonymous`: "compile" fails on a line containing `oops`, `throw` raises an
  * exception and every System.debug('...') literal becomes a USER_DEBUG line of the log.
  */
+// Async Jobs panel: jobs whose batches advance with time, and a few schedules.
+const startedAt = Date.now();
+const aborted = new Set();
+const iso = (ms) => new Date(ms).toISOString().replace("Z", "+0000");
+const user = (name) => ({ attributes: { type: "User" }, Name: name });
+const apexClass = (name) => ({ attributes: { type: "ApexClass" }, Name: name });
+
+function asyncJobs() {
+  const now = Date.now();
+  const elapsed = (now - startedAt) / 1000;
+  const job = (id, fields) => {
+    const record = {
+      attributes: { type: "AsyncApexJob" },
+      Id: id,
+      MethodName: null,
+      ExtendedStatus: null,
+      CompletedDate: null,
+      ...fields,
+    };
+    if (
+      aborted.has(id) &&
+      ["Queued", "Preparing", "Processing", "Holding"].includes(record.Status)
+    ) {
+      record.Status = "Aborted";
+      record.CompletedDate = iso(now);
+    }
+    return record;
+  };
+  // 300 batches at one per second; 40 at one every 3 seconds that then fails.
+  const shares = Math.min(300, 40 + Math.floor(elapsed));
+  const reindex = Math.min(40, 5 + Math.floor(elapsed / 3));
+  return [
+    job("7075g00000MOCK1AAA", {
+      JobType: "BatchApex",
+      Status: shares >= 300 ? "Completed" : "Processing",
+      ApexClass: apexClass("RecalculateSharesBatch"),
+      JobItemsProcessed: shares,
+      TotalJobItems: 300,
+      NumberOfErrors: 0,
+      CreatedDate: iso(startedAt - 40_000),
+      CompletedDate: shares >= 300 ? iso(now) : null,
+      CreatedBy: user("Ada Lovelace"),
+    }),
+    job("7075g00000MOCK2AAA", {
+      JobType: "BatchApex",
+      Status: reindex >= 40 ? "Failed" : "Processing",
+      ApexClass: apexClass("ReindexPropertiesBatch"),
+      JobItemsProcessed: reindex,
+      TotalJobItems: 40,
+      NumberOfErrors: reindex >= 12 ? 3 : 0,
+      ExtendedStatus:
+        reindex >= 12
+          ? "First error: UNABLE_TO_LOCK_ROW, unable to obtain exclusive access to this record"
+          : null,
+      CreatedDate: iso(startedAt - 15_000),
+      CompletedDate: reindex >= 40 ? iso(now) : null,
+      CreatedBy: user("Alan Turing"),
+    }),
+    job("7075g00000MOCK3AAA", {
+      JobType: "Queueable",
+      Status: "Queued",
+      ApexClass: apexClass("SyncListingsQueueable"),
+      JobItemsProcessed: 0,
+      TotalJobItems: 0,
+      NumberOfErrors: 0,
+      CreatedDate: iso(startedAt - 5_000),
+      CreatedBy: user("Ada Lovelace"),
+    }),
+    job("7075g00000MOCK4AAA", {
+      JobType: "Future",
+      Status: "Completed",
+      ApexClass: apexClass("LeadNotifier"),
+      MethodName: "notifyOwners",
+      JobItemsProcessed: 0,
+      TotalJobItems: 0,
+      NumberOfErrors: 0,
+      CreatedDate: iso(startedAt - 3_600_000),
+      CompletedDate: iso(startedAt - 3_598_000),
+      CreatedBy: user("Automated Process"),
+    }),
+    job("7075g00000MOCK5AAA", {
+      JobType: "BatchApex",
+      Status: "Completed",
+      ApexClass: apexClass("NightlyCleanupBatch"),
+      JobItemsProcessed: 12,
+      TotalJobItems: 12,
+      NumberOfErrors: 0,
+      CreatedDate: iso(startedAt - 9 * 3_600_000),
+      CompletedDate: iso(startedAt - 9 * 3_600_000 + 192_000),
+      CreatedBy: user("Automated Process"),
+    }),
+    job("7075g00000MOCK6AAA", {
+      JobType: "ScheduledApex",
+      Status: "Completed",
+      ApexClass: apexClass("NightlyCleanupScheduler"),
+      JobItemsProcessed: 0,
+      TotalJobItems: 0,
+      NumberOfErrors: 0,
+      CreatedDate: iso(startedAt - 9 * 3_600_000 - 1_000),
+      CompletedDate: iso(startedAt - 9 * 3_600_000),
+      CreatedBy: user("Automated Process"),
+    }),
+  ];
+}
+
+function scheduledJobs() {
+  const now = Date.now();
+  const schedule = (id, name, type, next, previous, cron, times) => ({
+    attributes: { type: "CronTrigger" },
+    Id: id,
+    CronJobDetail: { attributes: { type: "CronJobDetail" }, Name: name, JobType: type },
+    State: aborted.has(id) ? "DELETED" : "WAITING",
+    NextFireTime: next === null ? null : iso(next),
+    PreviousFireTime: previous === null ? null : iso(previous),
+    StartTime: iso(now - 30 * 86_400_000),
+    CronExpression: cron,
+    TimesTriggered: times,
+    CreatedBy: user("Ada Lovelace"),
+  });
+  return [
+    schedule(
+      "08e5g00000MOCK1AAA",
+      "Nightly cleanup",
+      "7",
+      now + 5 * 3_600_000,
+      now - 19 * 3_600_000,
+      "0 0 1 * * ?",
+      30,
+    ),
+    schedule(
+      "08e5g00000MOCK2AAA",
+      "Hourly listings sync",
+      "7",
+      now + 20 * 60_000,
+      now - 40 * 60_000,
+      "0 0 * * * ?",
+      720,
+    ),
+    schedule(
+      "08e5g00000MOCK3AAA",
+      "Weekly pipeline snapshot",
+      "4",
+      now + 3 * 86_400_000,
+      now - 4 * 86_400_000,
+      null,
+      8,
+    ),
+  ].filter((item) => item.State !== "DELETED");
+}
+
 function executeAnonymous(body) {
   const session = /<apex:sessionId>([^<]*)<\/apex:sessionId>/.exec(body)?.[1];
   if (session !== "mock-token") {
@@ -113,6 +263,7 @@ function executeAnonymous(body) {
   }
   const code = decodeXml(/<apexcode>([\s\S]*)<\/apexcode>/.exec(body)?.[1] ?? "");
   const lines = code.split("\n");
+  for (const match of code.matchAll(/System\.abortJob\('(\w+)'\)/g)) aborted.add(match[1]);
   const compileLine = lines.findIndex((line) => line.includes("oops"));
   const throwLine = lines.findIndex((line) => /\bthrow\b/.test(line));
   const nil = (tag) => `<${tag} xsi:nil="true"/>`;
@@ -241,6 +392,14 @@ const server = NodeHttp.createServer((request, response) => {
   }
 
   const soql = url.searchParams.get("q") ?? url.searchParams.get("explain") ?? "";
+  if (/\bFROM\s+AsyncApexJob\b/i.test(soql)) {
+    const records = asyncJobs();
+    return send(response, 200, { totalSize: records.length, done: true, records });
+  }
+  if (/\bFROM\s+CronTrigger\b/i.test(soql)) {
+    const records = scheduledJobs();
+    return send(response, 200, { totalSize: records.length, done: true, records });
+  }
   if (/\bFORM\b/.test(soql)) {
     return send(response, 400, [
       { message: "unexpected token: 'FORM'", errorCode: "MALFORMED_QUERY" },

@@ -76,17 +76,17 @@ Trucos que ahorran tiempo:
 
 ## Scripts del fork
 
-| Script                                  | Qué hace                                                                                        |
-| --------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `docs/personal/custom-env.ps1`          | Activa Vite+, Node y pnpm del `package.json` y Cargo en la terminal actual (dot-source).        |
-| `docs/personal/setup-local-git.ps1`     | Recrea remotos, bloqueo de push, identidad y credenciales de `GuillermoMGV`. Idempotente.       |
-| `docs/personal/sync-upstream.ps1`       | Actualiza `main` desde el oficial y la integra en `custom`. Se detiene ante cualquier problema. |
-| `docs/personal/build-windows.ps1`       | Compila el instalador Windows y lo verifica como el release oficial. No instala.                |
-| `docs/personal/build-and-install.ps1`   | `build-windows.ps1` + `install-windows.ps1`. Versión automática.                                |
-| `docs/personal/install-windows.ps1`     | Cierra la app, copia los datos, instala, comprueba la versión y la reabre (proceso aparte).     |
-| `docs/personal/mock-issue-trackers.mjs` | APIs de Linear y Jira simuladas para probar la integración sin credenciales reales (ver abajo). |
-| `docs/personal/mock-slack.mjs`          | API de Slack simulada para probar «Remind» y las menciones sin tocar Slack real.                |
-| `docs/personal/mock-salesforce-api.mjs` | API de Salesforce simulada para probar Salesforce Export y Execute Anonymous sin tocar una org. |
+| Script                                  | Qué hace                                                                                                    |
+| --------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `docs/personal/custom-env.ps1`          | Activa Vite+, Node y pnpm del `package.json` y Cargo en la terminal actual (dot-source).                    |
+| `docs/personal/setup-local-git.ps1`     | Recrea remotos, bloqueo de push, identidad y credenciales de `GuillermoMGV`. Idempotente.                   |
+| `docs/personal/sync-upstream.ps1`       | Actualiza `main` desde el oficial y la integra en `custom`. Se detiene ante cualquier problema.             |
+| `docs/personal/build-windows.ps1`       | Compila el instalador Windows y lo verifica como el release oficial. No instala.                            |
+| `docs/personal/build-and-install.ps1`   | `build-windows.ps1` + `install-windows.ps1`. Versión automática.                                            |
+| `docs/personal/install-windows.ps1`     | Cierra la app, copia los datos, instala, comprueba la versión y la reabre (proceso aparte).                 |
+| `docs/personal/mock-issue-trackers.mjs` | APIs de Linear y Jira simuladas para probar la integración sin credenciales reales (ver abajo).             |
+| `docs/personal/mock-slack.mjs`          | API de Slack simulada para probar «Remind» y las menciones sin tocar Slack real.                            |
+| `docs/personal/mock-salesforce-api.mjs` | API de Salesforce simulada para probar Salesforce Export, Execute Anonymous y Async Jobs sin tocar una org. |
 
 ## Personalizaciones del fork
 
@@ -325,6 +325,7 @@ Tests: `vp test run apps/web/src/components/chat/salesforceRecordIds.logic.test.
 
 Qué hace: una pestaña **Salesforce Export** en el panel derecho del hilo (junto a Browser, Terminal, Files, Diff, Device y Side chat; atajo `E` en el selector) inspirada en el «Data Export» de Salesforce Inspector. Ejecuta SOQL contra la **org por defecto del hilo** (la de la fila Salesforce del panel de detalles) y muestra el resultado en una tabla. Sin proyecto DX, sin `sf` o sin org, la pestaña explica qué falta y remite a esa fila.
 
+- **Org:** la cabecera tiene el selector de org común a los tres paneles de Salesforce (ver «Async Jobs en el panel derecho»): la exportación, el historial, Field info, abrir registros y el borrado van a la org elegida.
 - **Editor:** pestañas de consulta (+ para añadir, × para cerrar; cada una se llama como el objeto de su `FROM`), «Clear» y `Ctrl+Enter` para ejecutar. «Templates» trae consultas habituales; «History» guarda las últimas 30 de **cada org**; «Saved» guarda consultas con la etiqueta de «Query label» → «Save query». Pestañas, historial, guardadas e interruptores viven en el `localStorage` del navegador (`t3code:salesforce-export:v1`), compartidos por todos los hilos.
 - **Interruptores:** «Deleted/archived records» usa `queryAll`; «Tooling API» usa `/tooling/` (los dos a la vez no existen en la API, así que el primero se desactiva).
 - **Run export / Stop:** pide la primera página y sigue `nextRecordsUrl` desde el cliente, página a página (2.000 registros), hasta un máximo de 50.000 (`MAX_EXPORT_RECORDS`). «Stop» deja de pedir páginas y conserva lo cargado. La línea de estado muestra «Exported N records · X ms» (o «Stopped at N of M»).
@@ -361,7 +362,7 @@ Limitaciones: sin autocompletado de campos mientras se escribe (solo insertar de
 
 Qué hace: una pestaña **Execute Anonymous** en el panel derecho del hilo (atajo `A` en el selector), como la ventana «Execute Anonymous» de la Developer Console. Se pega o escribe un script Apex, se ejecuta en la **org por defecto del hilo** (la misma que usa Salesforce Export) y debajo aparece el resultado y el debug log. Sin proyecto DX, sin `sf` o sin org, explica qué falta.
 
-- **Org:** la cabecera del panel es un selector de org, el mismo menú que la fila Salesforce del panel de detalles (buscador, favoritos primero, estado y tipo; componente común `SalesforceOrgMenu.tsx`). Elegir otra org solo cambia dónde se ejecuta el script desde este panel: la org por defecto del hilo (`target-org`) no se toca. Mientras se usa otra, aparece «not the thread's org» y el menú ofrece «Use the thread's org». La elección dura mientras el panel esté abierto, y el resultado indica en qué org se ejecutó.
+- **Org:** la cabecera tiene el selector de org común a los tres paneles de Salesforce (ver «Async Jobs en el panel derecho»).
 - **Editor:** el script se conserva entre sesiones (`localStorage`, `t3code:salesforce-anonymous:v1`, compartido por todos los hilos). «Execute» o `Ctrl+Enter` lo ejecuta; «Clear» lo vacía; «History» guarda los 20 últimos scripts ejecutados.
 - **Resultado:** verde «Executed successfully» con el tiempo; en rojo «Compile error at line X, column Y» con el problema, o «Exception at line X» con el mensaje y la pila. «Go to line» coloca el cursor en esa posición del editor.
 - **Transaction:** resumen de la transacción sacado del debug log. Muestra el consumo de límites del namespace por defecto (`LIMIT_USAGE_FOR_NS|(default)`): SOQL, filas de consulta, DML, filas DML y CPU siempre, y el resto (heap, callouts, future…) solo si se ha usado. Un límite en amarillo está al 80 % o más. «SOQL (n)» y «DML (n)» despliegan cada consulta u operación con su origen («Anonymous:3», «ContactTrigger:7»…) y sus filas. Al lado aparecen las líneas de debug y las excepciones. Si la org no registra Apex Profiling, el log no trae límites y se avisa.
@@ -387,6 +388,35 @@ Qué hace: una pestaña **Execute Anonymous** en el panel derecho del hilo (ataj
 Probar sin org real: el mismo mock que Salesforce Export (`node docs/personal/mock-salesforce-api.mjs` y `$env:T3CODE_SALESFORCE_API_URL = 'http://127.0.0.1:4569'`). Convierte cada `System.debug('texto')` en una línea `USER_DEBUG`, cada `[SELECT …]` en una SOQL de 5 filas y cada `insert/update/delete/upsert x` en una DML de 1 fila (un `insert` de una variable con «contact» en el nombre dispara además un `ContactTrigger` con su propia SOQL), añade el bloque de límites, falla al «compilar» una línea que contenga `oops` y lanza una excepción en una línea con `throw`. Tests: `vp test run apps/server/src/salesforce/SalesforceDataService.test.ts apps/web/src/components/salesforceAnonymous/executeAnonymous.logic.test.ts`.
 
 Limitaciones: niveles de log fijos (sin selector); no hay resaltado de sintaxis ni autocompletado; un script en ejecución no se puede cancelar (el servidor espera hasta 10 minutos); no está en la app móvil ni en la paleta de comandos.
+
+### Async Jobs en el panel derecho
+
+Qué hace: una pestaña **Async Jobs** en el panel derecho del hilo (atajo `J` en el selector), como las páginas «Apex Jobs» y «Scheduled Jobs» de Setup. Lista los trabajos asíncronos de Apex de la org (batch, queueable, future, scheduled) y las programaciones, y se refresca sola mientras haya alguno en cola o en marcha.
+
+- **Selector de org (común a Salesforce Export, Execute Anonymous y Async Jobs):** cada panel empieza en la org conectada a la carpeta (la `target-org` del hilo, la de la fila Salesforce del panel de detalles) y su cabecera es el mismo menú de orgs que esa fila (`SalesforceOrgMenu.tsx`). Elegir otra cambia solo ese panel: la org del hilo no se toca y cada uno de los tres paneles puede estar en una org distinta. Mientras se usa otra aparece «not the thread's org», y el menú ofrece «Use the thread's org». La elección dura mientras el panel esté abierto. Vive en `SalesforceOrgGate.tsx`, que también muestra el aviso cuando falta proyecto DX, `sf` u org.
+- **Apex jobs:** `AsyncApexJob` creados en el periodo elegido («Last hour», «Last 24 hours», «Last 7 days», «Last 30 days»), más todos los que siguen sin terminar, hasta 500. No muestra las filas `BatchApexWorker` ni las de tests. Cada trabajo enseña su estado con color, clase (y método en los future), tipo y cuándo se envió. Un batch lleva una barra de progreso con lotes procesados / totales, los que faltan y el porcentaje: verde al terminar, rojo si hay errores. Debajo aparecen la hora de envío y de fin, cuánto tardó (o cuánto lleva en marcha o esperando), quién lo lanzó, el número de errores, el `ExtendedStatus` (el primer error) y el ID con botón de copiar.
+- **Filtros:** botones por estado con su contador (Running, Queued, Completed, Failed, Aborted; se pueden combinar), un menú por tipo y un buscador por clase, usuario, ID o error. «Clear filters» los quita.
+- **Scheduled:** `CronTrigger` con nombre, tipo (Scheduled Apex, Reporting Snapshot…), estado, próxima y última ejecución, expresión cron y veces que se ha ejecutado. Si el usuario no puede leerlos, la pestaña queda vacía y los Apex jobs se siguen mostrando.
+- **Abortar:** los trabajos en cola o en marcha tienen «Abort» y las programaciones «Delete». Los dos ejecutan `System.abortJob('<id>')` como Apex anónimo en la org del panel, tras confirmar (con aviso rojo en producción), y luego recargan la lista. El ID se valida antes de meterlo en el script.
+- **Refresco:** «Auto-refresh» (activado por defecto) recarga cada 10 s (`AUTO_REFRESH_MS`) solo mientras haya trabajos en cola o en marcha, porque cada recarga son dos consultas a la API. El botón de refrescar recarga al momento. El pie indica la hora de la última carga.
+- **Cómo llama a la API:** no hay RPC nuevo. Usa `salesforce.data` con consultas SOQL normales (`query`) y con `executeAnonymous` para abortar.
+
+| Parte | Archivos nuevos                                                                                                                                          |
+| ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Web   | `apps/web/src/components/salesforceJobs/AsyncJobsPanel.tsx`, `asyncJobs.logic.ts` (+ test: SOQL, lectura, filtros, progreso, tiempos y el ID al abortar) |
+
+| Toca                                                        | Qué añade                                                                           |
+| ----------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| `apps/web/src/rightPanelStore.ts`                           | tipo `salesforce-jobs` (lista de tipos, unión de superficies y `singletonSurface`)  |
+| `apps/web/src/closedViewStore.ts`                           | `salesforce-jobs` válido al reabrir una pestaña cerrada                             |
+| `apps/web/src/components/RightPanelTabs.tsx`                | icono `Timer`, prop `onAddAsyncJobs`, entrada en los dos selectores, título e icono |
+| `apps/web/src/components/chat/RightPanelSurfaceContent.tsx` | import diferido del panel y su `case`                                               |
+| `apps/web/src/components/ChatView.tsx`                      | `onAddAsyncJobs` en `ChatRightPanel`                                                |
+| `components/salesforceExport/SalesforceOrgGate.tsx` (fork)  | estado de la org elegida y el selector `orgPicker` que reciben los tres paneles     |
+
+Probar sin org real: el mismo mock (`node docs/personal/mock-salesforce-api.mjs` y `$env:T3CODE_SALESFORCE_API_URL = 'http://127.0.0.1:4569'`). Al arrancarlo crea dos batches en marcha que avanzan solos: uno de 300 lotes a uno por segundo que termina bien, y otro de 40 lotes a uno cada 3 s que acumula errores y acaba en «Failed». También crea un queueable en cola, trabajos ya terminados y tres programaciones. «Abort» y «Delete» funcionan contra el mock. Reinicia el mock para volver a ver los batches en marcha. Tests: `vp test run apps/web/src/components/salesforceJobs/asyncJobs.logic.test.ts`.
+
+Limitaciones: máximo 500 trabajos por carga; no muestra los lotes individuales de un batch (`BatchApexWorker`) ni el log de un trabajo; no hay vista de los Bulk API jobs; no está en la app móvil.
 
 ### Tarjetas de tickets y PR bajo las respuestas del agente
 

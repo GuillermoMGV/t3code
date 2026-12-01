@@ -24,7 +24,7 @@ import {
   Trash2Icon,
   XIcon,
 } from "lucide-react";
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 
 import { writeTextToClipboard } from "~/hooks/useCopyToClipboard";
 import { cn } from "~/lib/utils";
@@ -55,7 +55,6 @@ import {
 import { Switch } from "../ui/switch";
 import { Textarea } from "../ui/textarea";
 import { toastManager } from "../ui/toast";
-import { SalesforceTypeBadge } from "../chat/SalesforceOrgParts";
 import { isProductionOrg, salesforceOrgName } from "../chat/salesforceOrgs.logic";
 import {
   chunk,
@@ -117,9 +116,10 @@ export function SalesforceExportPanel({
 }) {
   return (
     <SalesforceOrgGate environmentId={environmentId} cwd={cwd} action="export Salesforce data">
-      {({ cwd, org, salesforce }) => (
+      {({ cwd, org, salesforce, orgPicker }) => (
         <SalesforceExportWorkbench
           key={org.username}
+          orgPicker={orgPicker}
           environmentId={environmentId}
           cwd={cwd}
           org={org}
@@ -143,11 +143,13 @@ function SalesforceExportWorkbench({
   environmentId,
   cwd,
   org,
+  orgPicker,
   openRecord,
 }: {
   environmentId: EnvironmentId;
   cwd: string;
   org: SalesforceOrg;
+  orgPicker: ReactNode;
   openRecord: (recordId: string) => void;
 }) {
   const store = useSalesforceExportStore();
@@ -399,8 +401,7 @@ function SalesforceExportWorkbench({
       <div className="flex flex-col gap-2 p-3">
         <div className="flex flex-wrap items-center gap-1.5">
           <CloudIcon aria-hidden className="size-4 text-muted-foreground" />
-          <span className="min-w-0 truncate font-medium">{orgName}</span>
-          <SalesforceTypeBadge type={org.type} />
+          {orgPicker}
           <div className="ms-auto flex flex-wrap items-center gap-1">
             <Menu>
               <MenuTrigger render={<Button variant="outline" size="xs" />}>

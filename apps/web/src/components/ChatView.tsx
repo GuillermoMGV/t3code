@@ -4054,6 +4054,9 @@ export default function ChatView(props: ChatViewProps) {
           onAddExecuteAnonymous={() =>
             useRightPanelStore.getState().open(activeThreadRef, "salesforce-anonymous")
           }
+          onAddAsyncJobs={() =>
+            useRightPanelStore.getState().open(activeThreadRef, "salesforce-jobs")
+          }
           salesforceExportAvailable={activeProject !== null}
           browserAvailable={canOperatePreview && browserAvailable}
           terminalAvailable={activeProject !== null && canOperateTerminal}

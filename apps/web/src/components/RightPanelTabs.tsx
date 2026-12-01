@@ -39,6 +39,7 @@ import {
   Smartphone,
   CloudDownload,
   CodeXml,
+  Timer,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -150,6 +151,7 @@ export interface RightPanelTabsProps {
   /** Fork-only Salesforce Export panel; absent outside threads. */
   onAddSalesforceExport?: (() => void) | undefined;
   onAddExecuteAnonymous?: (() => void) | undefined;
+  onAddAsyncJobs?: (() => void) | undefined;
   salesforceExportAvailable?: boolean;
   browserAvailable: boolean;
   terminalAvailable: boolean;
@@ -336,6 +338,7 @@ function RightPanelEmptyState(props: {
   onAddSideChat?: (() => void) | undefined;
   onAddSalesforceExport?: (() => void) | undefined;
   onAddExecuteAnonymous?: (() => void) | undefined;
+  onAddAsyncJobs?: (() => void) | undefined;
   salesforceExportAvailable: boolean;
   browserAvailable: boolean;
   terminalAvailable: boolean;
@@ -443,6 +446,19 @@ function RightPanelEmptyState(props: {
             available: props.salesforceExportAvailable,
             disabledReason: SURFACE_UNAVAILABLE_HINTS.salesforceExport,
             onClick: props.onAddExecuteAnonymous,
+          },
+        ]
+      : []),
+    ...(props.onAddAsyncJobs
+      ? [
+          {
+            label: "Async Jobs",
+            description: "Batches, queueables, futures and schedules running in this thread's org.",
+            icon: Timer,
+            shortcut: "J",
+            available: props.salesforceExportAvailable,
+            disabledReason: SURFACE_UNAVAILABLE_HINTS.salesforceExport,
+            onClick: props.onAddAsyncJobs,
           },
         ]
       : []),
@@ -637,6 +653,8 @@ function surfaceTitle(
       return "Salesforce Export";
     case "salesforce-anonymous":
       return "Execute Anonymous";
+    case "salesforce-jobs":
+      return "Async Jobs";
     case "preview": {
       const snapshot = surface.resourceId ? sessions[surface.resourceId] : null;
       if (!snapshot || snapshot.navStatus._tag === "Idle") return "Browser";
@@ -729,6 +747,8 @@ function SurfaceIcon({
       return <CloudDownload className="size-3 shrink-0" />;
     case "salesforce-anonymous":
       return <CodeXml className="size-3 shrink-0" />;
+    case "salesforce-jobs":
+      return <Timer className="size-3 shrink-0" />;
     case "side-chat":
       return <SideChatTabIcon environmentId={environmentId} threadId={surface.threadId} />;
     case "device":
@@ -1230,6 +1250,18 @@ export function RightPanelTabs(props: RightPanelTabsProps) {
           },
         ]
       : []),
+    ...(props.onAddAsyncJobs
+      ? [
+          {
+            label: "Async Jobs",
+            icon: Timer,
+            shortcut: "J",
+            available: props.salesforceExportAvailable === true,
+            disabledReason: SURFACE_DISABLED_REASONS.salesforceExport,
+            onClick: props.onAddAsyncJobs,
+          },
+        ]
+      : []),
   ] as const;
 
   const handleAddSurfaceMenuKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
@@ -1618,6 +1650,7 @@ export function RightPanelTabs(props: RightPanelTabsProps) {
             onAddSideChat={props.onAddSideChat}
             onAddSalesforceExport={props.onAddSalesforceExport}
             onAddExecuteAnonymous={props.onAddExecuteAnonymous}
+            onAddAsyncJobs={props.onAddAsyncJobs}
             salesforceExportAvailable={props.salesforceExportAvailable === true}
             browserAvailable={props.browserAvailable}
             terminalAvailable={props.terminalAvailable}
