@@ -773,6 +773,22 @@ Qué hace: en la pantalla Pull requests, Filters → Author muestra casillas: pu
 | `apps/web/src/components/pullRequest/usePullRequestListView.ts`  | `hostMenuFilters`/`hostMenuFiltered` (sin autor cuando hay varios) y `filters` a partir de ellos |
 | `apps/web/src/components/pullRequest/PullRequestsPage.tsx`       | las consultas base y de particiones usan `hostMenuFilters`                                       |
 
+### Límites de uso junto al composer
+
+Qué hace: en cada hilo, abajo a la derecha (en el hueco entre el composer y el borde), aparecen los límites de uso del proveedor y modelo activos con el porcentaje consumido de cada uno (por ejemplo «Session 82%», «Weekly 23%»), atenuados y sin fondo. Al pasar el ratón se aclaran y el tooltip dice cuándo se reinicia cada límite. A partir del 80 % la barra pasa a naranja y del 90 % a rojo.
+
+- Usa los mismos datos que «Usage limits» (`collectProviderUsageLimits`), así que funciona con cualquier proveedor que publique límites. El modelo es el del composer (o el del hilo): los límites semanales propios de un modelo, como «Weekly · Opus», solo salen con ese modelo.
+- Solo se muestra si cabe sin tapar el composer: con el ancho de chat «Comfortable» hace falta una columna de unos 68rem, con «Wide» 94rem y con «Full» no aparece. Tampoco aparece si el proveedor no tiene límites o no están disponibles.
+- Solo web y escritorio. Móvil no cambia.
+
+| Parte | Archivos nuevos                                                                                                                           |
+| ----- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Web   | `apps/web/src/components/chat/ComposerCornerUsage.tsx`, `ComposerCornerUsage.logic.ts` (+ `.test.ts`): límites que cuentan para el modelo |
+
+| Toca (archivos oficiales)              | Qué añade                                                       |
+| -------------------------------------- | --------------------------------------------------------------- |
+| `apps/web/src/components/ChatView.tsx` | import y `<ComposerCornerUsage … />` en el overlay del composer |
+
 ## Entorno y arranque
 
 Usa PowerShell desde la raíz. Activa las versiones del `package.json` en cada terminal:

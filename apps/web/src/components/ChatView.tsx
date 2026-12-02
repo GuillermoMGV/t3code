@@ -53,6 +53,7 @@ import { feedbackBannerItem } from "./chat/ComposerFeedback";
 import { freshSessionBannerItem } from "./chat/ComposerFreshSession";
 import { armFreshSession, disarmFreshSession, useFreshSessionArmed } from "./chat/freshSessionArms";
 import { useUsageLimitsPanel } from "./chat/useUsageLimitsPanel";
+import { ComposerCornerUsage } from "./chat/ComposerCornerUsage";
 import { useWorktreeSetup } from "./chat/useWorktreeSetup";
 import { useChatShortcuts } from "./chat/useChatShortcuts";
 import { ChatBannerLane } from "./chat/ChatBannerLane";
@@ -3565,6 +3566,16 @@ export default function ChatView(props: ChatViewProps) {
               }
             >
               {isDraftHeroState ? <DraftHeroBackdrop /> : null}
+              <ComposerCornerUsage
+                providerInstanceId={activeProviderInstanceId}
+                model={
+                  (composerModelSelectionApplies ? composerSelectedModelSelection?.model : null) ??
+                  activeThread?.modelSelection.model ??
+                  null
+                }
+                providers={providerStatuses}
+                sources={serverConfig?.usageLimitSources ?? EMPTY_USAGE_LIMIT_SOURCES}
+              />
               <div ref={draftHeroTransitionGroupRef} className="chat-composer-lane w-full">
                 <div
                   data-chat-composer-stack="true"
