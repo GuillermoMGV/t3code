@@ -74,6 +74,7 @@ import {
 } from "./salesforceExport.logic";
 import { SalesforceExportTable } from "./SalesforceExportTable";
 import { SalesforceOrgGate } from "./SalesforceOrgGate";
+import { useSoqlFieldCompletion } from "./SoqlFieldCompletion";
 import { useSalesforceExportStore } from "./salesforceExportStore";
 
 // Fork-only Salesforce Export panel, modeled on Salesforce Inspector's Data Export; see
@@ -171,7 +172,6 @@ function SalesforceExportWorkbench({
   const orgName = salesforceOrgName(org);
   const history = store.history[target] ?? [];
   const running = result?.running === true;
-
   const call = async <T extends SalesforceDataResult["type"]>(
     input: SalesforceDataRequest,
     type: T,
@@ -184,6 +184,20 @@ function SalesforceExportWorkbench({
     }
     return isAtomCommandInterrupted(response) ? null : { error: failureMessage(response) };
   };
+
+  const completion = useSoqlFieldCompletion({
+    soql,
+    tooling: store.tooling,
+    textareaRef,
+    setSoql: (next) => store.setSoql(activeTab.id, next),
+    describe: async (sobject, tooling) => {
+      const response = await call({ type: "describe", cwd, target, sobject, tooling }, "describe");
+      if (response === null) return null;
+      return "error" in response
+        ? { status: "error", message: response.error }
+        : { status: "ready", fields: response.fields };
+    },
+  });
 
   const loadQuery = (text: string, tooling?: boolean) => {
     store.setSoql(activeTab.id, text);
@@ -295,6 +309,7 @@ function SalesforceExportWorkbench({
       toastManager.add({ type: "error", title: "Field info failed", description: response.error });
       return;
     }
+    completion.remember(sobject, store.tooling, response.fields);
     setFieldFilter("");
     setInspection({
       kind: "fields",
@@ -531,8 +546,9 @@ function SalesforceExportWorkbench({
           </Button>
         </div>
 
-        <div className="font-mono">
+        <div className="relative font-mono">
           <Textarea
+            {...completion.textareaProps}
             ref={textareaRef}
             rows={5}
             size="sm"
@@ -540,14 +556,19 @@ function SalesforceExportWorkbench({
             aria-label="SOQL query"
             placeholder="SELECT Id FROM Account"
             value={soql}
-            onChange={(event) => store.setSoql(activeTab.id, event.currentTarget.value)}
+            onChange={(event) => {
+              store.setSoql(activeTab.id, event.currentTarget.value);
+              completion.onInput(event.currentTarget);
+            }}
             onKeyDown={(event) => {
+              if (completion.onKeyDown(event)) return;
               if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
                 event.preventDefault();
                 void runExport();
               }
             }}
           />
+          {completion.list}
         </div>
 
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
