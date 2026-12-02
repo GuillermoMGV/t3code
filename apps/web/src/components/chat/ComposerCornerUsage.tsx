@@ -9,6 +9,7 @@ import {
   collectProviderUsageLimits,
   formatDuration,
   limitsNotice,
+  remainingPercent,
 } from "@t3tools/shared/usageLimits";
 
 import { useNowMinute } from "../../hooks/useNowMinute";
@@ -16,7 +17,7 @@ import { usePrimarySettings } from "../../hooks/useSettings";
 import { cn } from "../../lib/utils";
 import { formatUpcomingTimestamp } from "../../timestampFormat";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
-import { usedPercent, windowsForModel } from "./ComposerCornerUsage.logic";
+import { windowsForModel } from "./ComposerCornerUsage.logic";
 
 // Shown only when the gutter beside the centered composer fits the column.
 const VISIBLE_WHEN_ROOM = {
@@ -52,7 +53,7 @@ export function ComposerCornerUsage({
     <div className="@container/composer-corner pointer-events-none absolute inset-x-0 bottom-0">
       <div
         className={cn(
-          "hidden absolute right-4 bottom-6 w-40 flex-col gap-1 opacity-60 transition-opacity hover:opacity-100",
+          "hidden absolute right-4 bottom-6 w-40 flex-col gap-1 opacity-90 transition-opacity hover:opacity-100",
           VISIBLE_WHEN_ROOM[chatWidth],
         )}
       >
@@ -72,23 +73,23 @@ function CornerRow({
   readonly now: number;
 }) {
   const timestampFormat = usePrimarySettings((settings) => settings.timestampFormat);
-  const used = usedPercent(window);
+  const left = remainingPercent(window);
   const resetsAt = window.resetsAt ? Date.parse(window.resetsAt) : Number.NaN;
-  const tone = used >= 90 ? "error" : used >= 80 ? "warning" : null;
+  const tone = left <= 10 ? "error" : left <= 20 ? "warning" : null;
   return (
     <Tooltip>
       <TooltipTrigger
         render={
           <div
             tabIndex={0}
-            aria-label={`${window.label}: ${used}% used`}
+            aria-label={`${window.label}: ${left}% left`}
             className="pointer-events-auto grid cursor-default grid-cols-[minmax(0,1fr)_3rem_2.25rem] items-center gap-2 text-xs text-muted-foreground outline-none"
           />
         }
       >
         <span className="truncate text-end">{window.label}</span>
-        <span className="relative h-0.5 rounded-full bg-muted-foreground/20">
-          {used > 0 ? (
+        <span className="relative h-0.5 rounded-full bg-muted-foreground/30">
+          {left > 0 ? (
             <span
               className={cn(
                 "absolute inset-y-0 left-0 rounded-full",
@@ -96,29 +97,29 @@ function CornerRow({
                   ? "bg-error"
                   : tone === "warning"
                     ? "bg-warning"
-                    : "bg-muted-foreground/70",
+                    : "bg-foreground/70",
               )}
-              style={{ width: `max(${used}%, 2px)` }}
+              style={{ width: `max(${left}%, 2px)` }}
             />
           ) : null}
         </span>
         <span
           className={cn(
-            "text-end tabular-nums",
+            "text-end font-medium tabular-nums",
             tone === "error"
               ? "text-error-foreground"
               : tone === "warning"
                 ? "text-warning-foreground"
-                : null,
+                : "text-foreground/80",
           )}
         >
-          {used}%
+          {left}%
         </span>
       </TooltipTrigger>
       <TooltipPopup side="top">
         <div className="flex flex-col gap-0.5">
           <span className="text-foreground">
-            {window.label}: {used}% used
+            {window.label}: {left}% left
           </span>
           {window.resetsAt && resetsAt > now ? (
             <span className="text-muted-foreground">

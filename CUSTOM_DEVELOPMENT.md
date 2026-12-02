@@ -775,7 +775,7 @@ Qué hace: en la pantalla Pull requests, Filters → Author muestra casillas: pu
 
 ### Límites de uso junto al composer
 
-Qué hace: en cada hilo, abajo a la derecha (en el hueco entre el composer y el borde), aparecen los límites de uso del proveedor y modelo activos con el porcentaje consumido de cada uno (por ejemplo «Session 82%», «Weekly 23%»), atenuados y sin fondo. Al pasar el ratón se aclaran y el tooltip dice cuándo se reinicia cada límite. A partir del 80 % la barra pasa a naranja y del 90 % a rojo.
+Qué hace: en cada hilo, abajo a la derecha (en el hueco entre el composer y el borde), aparecen los límites de uso del proveedor y modelo activos con el porcentaje que queda de cada uno, como en Claude y Codex (por ejemplo «Session 18%», «Weekly 77%»), en gris suave y sin fondo. Al pasar el ratón se aclaran y el tooltip dice cuándo se reinicia cada límite. Con un 20 % o menos restante la barra pasa a naranja, y con un 10 % o menos a rojo.
 
 - Usa los mismos datos que «Usage limits» (`collectProviderUsageLimits`), así que funciona con cualquier proveedor que publique límites. El modelo es el del composer (o el del hilo): los límites semanales propios de un modelo, como «Weekly · Opus», solo salen con ese modelo.
 - Solo se muestra si cabe sin tapar el composer: con el ancho de chat «Comfortable» hace falta una columna de unos 68rem, con «Wide» 94rem y con «Full» no aparece. Tampoco aparece si el proveedor no tiene límites o no están disponibles.

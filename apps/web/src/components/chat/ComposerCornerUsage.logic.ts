@@ -26,7 +26,3 @@ export function windowsForModel(
     return true;
   });
 }
-
-export function usedPercent(window: ServerProviderUsageWindow): number {
-  return Math.round(Math.max(0, Math.min(100, window.usedPercent)));
-}
