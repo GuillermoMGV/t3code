@@ -5,10 +5,10 @@ import { ThreadId, TrimmedNonEmptyString } from "./baseSchemas.ts";
 // Fork-only Linear and Jira integration. Thread links live outside the orchestration model so
 // upstream merges stay clean; see CUSTOM_DEVELOPMENT.md.
 
-export const IssueTrackerKind = Schema.Literals(["linear", "jira"]);
-export type IssueTrackerKind = typeof IssueTrackerKind.Type;
+export const TrackerKind = Schema.Literals(["linear", "jira"]);
+export type TrackerKind = typeof TrackerKind.Type;
 
-export const ISSUE_TRACKER_LABELS: Readonly<Record<IssueTrackerKind, string>> = {
+export const ISSUE_TRACKER_LABELS: Readonly<Record<TrackerKind, string>> = {
   linear: "Linear",
   jira: "Jira",
 };
@@ -19,8 +19,8 @@ const ISSUE_KEY_PATTERN = /^[A-Z][A-Z0-9_]*-[1-9]\d*$/;
 export const IssueKey = TrimmedNonEmptyString.check(Schema.isPattern(ISSUE_KEY_PATTERN));
 export type IssueKey = typeof IssueKey.Type;
 
-export const IssueRef = Schema.Struct({ tracker: IssueTrackerKind, key: IssueKey });
-export type IssueRef = typeof IssueRef.Type;
+export const TrackerIssueRef = Schema.Struct({ tracker: TrackerKind, key: IssueKey });
+export type TrackerIssueRef = typeof TrackerIssueRef.Type;
 
 export const TrackerIssueState = Schema.Struct({
   name: Schema.String,
@@ -44,7 +44,7 @@ export const TrackerIssueProject = Schema.Struct({
 export type TrackerIssueProject = typeof TrackerIssueProject.Type;
 
 export const TrackerIssue = Schema.Struct({
-  tracker: IssueTrackerKind,
+  tracker: TrackerKind,
   key: IssueKey,
   title: Schema.String,
   url: Schema.String,
@@ -61,7 +61,7 @@ export type TrackerIssue = typeof TrackerIssue.Type;
 export const IssueTrackerThreadInput = Schema.Struct({
   threadId: ThreadId,
   /** Issues referenced in the thread's messages, oldest first. */
-  detected: Schema.Array(IssueRef).check(Schema.isMaxLength(20)),
+  detected: Schema.Array(TrackerIssueRef).check(Schema.isMaxLength(20)),
 });
 export type IssueTrackerThreadInput = typeof IssueTrackerThreadInput.Type;
 
@@ -92,7 +92,7 @@ export const TrackerIssueStatusChange = Schema.Struct({
 export type TrackerIssueStatusChange = typeof TrackerIssueStatusChange.Type;
 
 export const IssueTrackerThreadRow = Schema.Struct({
-  tracker: IssueTrackerKind,
+  tracker: TrackerKind,
   connected: Schema.Boolean,
   link: Schema.NullOr(Schema.Struct({ key: IssueKey, source: IssueTrackerLinkSource })),
   /** Null when nothing is linked, or the credentials cannot read the linked issue. */
@@ -143,7 +143,7 @@ export const IssueSearchFilter = Schema.Struct({
 export type IssueSearchFilter = typeof IssueSearchFilter.Type;
 
 export const IssueTrackerSearchInput = Schema.Struct({
-  tracker: IssueTrackerKind,
+  tracker: TrackerKind,
   /** An issue URL, a key, or words from the title. Empty lists issues by `scope`. */
   query: Schema.String.check(Schema.isMaxLength(500)),
   /** What an empty query lists: your open issues (default), or recently updated ones. */
@@ -156,7 +156,7 @@ export type IssueTrackerSearchInput = typeof IssueTrackerSearchInput.Type;
 export const IssueTrackerSearchResult = Schema.Struct({ issues: Schema.Array(TrackerIssue) });
 export type IssueTrackerSearchResult = typeof IssueTrackerSearchResult.Type;
 
-export const IssueTrackerFilterOptionsInput = Schema.Struct({ tracker: IssueTrackerKind });
+export const IssueTrackerFilterOptionsInput = Schema.Struct({ tracker: TrackerKind });
 /** What the tracker can filter by, in its own order. */
 export const IssueTrackerFilterOptionsResult = Schema.Struct({
   states: Schema.Array(Schema.String),
@@ -164,7 +164,7 @@ export const IssueTrackerFilterOptionsResult = Schema.Struct({
 });
 export type IssueTrackerFilterOptionsResult = typeof IssueTrackerFilterOptionsResult.Type;
 
-export const IssueTrackerEditOptionsInput = IssueRef;
+export const IssueTrackerEditOptionsInput = TrackerIssueRef;
 /** What one issue can be changed to; ids are what `setIssueState` and `setIssueAssignee` take. */
 export const IssueTrackerEditOptionsResult = Schema.Struct({
   /** Linear: the issue team's workflow states. Jira: the statuses its transitions lead to. */
@@ -174,8 +174,8 @@ export const IssueTrackerEditOptionsResult = Schema.Struct({
 });
 export type IssueTrackerEditOptionsResult = typeof IssueTrackerEditOptionsResult.Type;
 
-export const IssueTrackerConnection = Schema.Struct({
-  tracker: IssueTrackerKind,
+export const TrackerConnection = Schema.Struct({
+  tracker: TrackerKind,
   connected: Schema.Boolean,
   /** The account the saved credentials belong to. */
   account: Schema.NullOr(Schema.String),
@@ -184,11 +184,11 @@ export const IssueTrackerConnection = Schema.Struct({
   /** Why the saved credentials could not be checked just now. */
   error: Schema.NullOr(Schema.String),
 });
-export type IssueTrackerConnection = typeof IssueTrackerConnection.Type;
+export type TrackerConnection = typeof TrackerConnection.Type;
 
 export const IssueTrackerConnectionsInput = Schema.Struct({});
 export const IssueTrackerConnectionsResult = Schema.Struct({
-  trackers: Schema.Array(IssueTrackerConnection),
+  trackers: Schema.Array(TrackerConnection),
 });
 export type IssueTrackerConnectionsResult = typeof IssueTrackerConnectionsResult.Type;
 
@@ -201,17 +201,17 @@ export const IssueTrackerMutation = Schema.Union([
     email: TrimmedNonEmptyString,
     apiToken: TrimmedNonEmptyString,
   }),
-  Schema.Struct({ type: Schema.Literal("disconnect"), tracker: IssueTrackerKind }),
+  Schema.Struct({ type: Schema.Literal("disconnect"), tracker: TrackerKind }),
   Schema.Struct({
     type: Schema.Literal("link"),
     threadId: ThreadId,
-    tracker: IssueTrackerKind,
+    tracker: TrackerKind,
     key: IssueKey,
   }),
   Schema.Struct({
     type: Schema.Literal("unlink"),
     threadId: ThreadId,
-    tracker: IssueTrackerKind,
+    tracker: TrackerKind,
     /** Detected keys to stop showing for this thread. */
     dismissKeys: Schema.Array(IssueKey).check(Schema.isMaxLength(20)),
   }),
@@ -220,14 +220,14 @@ export const IssueTrackerMutation = Schema.Union([
   /** A Linear workflow state id, or a Jira transition id. */
   Schema.Struct({
     type: Schema.Literal("setIssueState"),
-    tracker: IssueTrackerKind,
+    tracker: TrackerKind,
     key: IssueKey,
     stateId: TrimmedNonEmptyString,
   }),
   /** A Linear user id or a Jira account id; null unassigns. */
   Schema.Struct({
     type: Schema.Literal("setIssueAssignee"),
-    tracker: IssueTrackerKind,
+    tracker: TrackerKind,
     key: IssueKey,
     assigneeId: Schema.NullOr(TrimmedNonEmptyString),
   }),
@@ -245,7 +245,7 @@ export type IssueTrackerMutationResult = typeof IssueTrackerMutationResult.Type;
 export class IssueTrackerError extends Schema.TaggedError<IssueTrackerError>()(
   "IssueTrackerError",
   {
-    tracker: IssueTrackerKind,
+    tracker: TrackerKind,
     reason: Schema.Literals([
       "notConnected",
       "unauthorized",
@@ -274,9 +274,9 @@ const asKey = (value: string): IssueKey | null => {
 };
 
 /** Every Linear or Jira issue URL in the text, in order, without repeats. Bare keys are ignored. */
-export function findIssueReferences(text: string): IssueRef[] {
-  const found: Array<IssueRef & { index: number }> = [];
-  const add = (tracker: IssueTrackerKind, raw: string | undefined, index: number) => {
+export function findIssueReferences(text: string): TrackerIssueRef[] {
+  const found: Array<TrackerIssueRef & { index: number }> = [];
+  const add = (tracker: TrackerKind, raw: string | undefined, index: number) => {
     const key = raw === undefined ? null : asKey(raw);
     if (key === null) return;
     if (found.some((ref) => ref.tracker === tracker && ref.key === key)) return;
@@ -288,7 +288,7 @@ export function findIssueReferences(text: string): IssueRef[] {
 }
 
 /** The key in a URL of that tracker, or a bare key; null otherwise. */
-export function parseIssueReference(value: string, tracker: IssueTrackerKind): IssueKey | null {
+export function parseIssueReference(value: string, tracker: TrackerKind): IssueKey | null {
   const [fromUrl] = findIssueReferences(value.trim()).filter((ref) => ref.tracker === tracker);
   return fromUrl?.key ?? asKey(value);
 }

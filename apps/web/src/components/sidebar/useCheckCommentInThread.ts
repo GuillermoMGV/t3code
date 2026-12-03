@@ -1,13 +1,14 @@
+/* oxlint-disable t3code/no-untranslated-copy -- Fork-only English UI; see CUSTOM_DEVELOPMENT.md. */
 import { RegistryContext } from "@effect/atom-react";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import type { IssueTrackerKind, ScopedThreadRef, TrackerNotification } from "@t3tools/contracts";
+import type { TrackerKind, ScopedThreadRef, TrackerNotification } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { useContext } from "react";
 
 import { useComposerDraftStore } from "~/composerDraftStore";
 import { useHandleNewThread } from "~/hooks/useHandleNewThread";
 import { resolveThreadActionProjectRef } from "~/lib/chatThreadActions";
-import { issueTrackerEnvironment } from "~/state/issueTrackers";
+import { issueTrackerEnvironment } from "~/state/forkIssueTrackers";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { buildThreadRouteParams } from "~/threadRoutes";
 import { threadsForIssue } from "../issues/issuesPage.logic";
@@ -19,7 +20,7 @@ import { checkCommentPrompt, withCheckCommentPrompt } from "./SidebarIssueNotifi
 
 export interface CheckCommentInThreadInput {
   readonly issue: Pick<TrackerNotification["issue"], "key" | "title" | "url">;
-  readonly tracker: IssueTrackerKind;
+  readonly tracker: TrackerKind;
   /** Defaults to asking about the issue's last comment. */
   readonly prompt?: string;
   /** Skips the lookup, for callers already showing the issue's thread. */
@@ -38,7 +39,7 @@ export function useCheckCommentInThread() {
   const mutate = useAtomCommand(issueTrackerEnvironment.mutate, { reportFailure: false });
   const registry = useContext(RegistryContext);
 
-  const latestThread = (tracker: IssueTrackerKind, key: string) => {
+  const latestThread = (tracker: TrackerKind, key: string) => {
     const [latest] = threadsForIssue(threadsByIssueKey, { tracker, key });
     return latest === undefined ? undefined : scopeThreadRef(latest.environmentId, latest.id);
   };
@@ -86,6 +87,6 @@ export function useCheckCommentInThread() {
 
   return {
     checkInThread,
-    hasThread: (tracker: IssueTrackerKind, key: string) => latestThread(tracker, key) !== undefined,
+    hasThread: (tracker: TrackerKind, key: string) => latestThread(tracker, key) !== undefined,
   };
 }

@@ -1,8 +1,8 @@
-import type { EnvironmentId, IssueRef, TrackerIssue } from "@t3tools/contracts";
+import type { EnvironmentId, TrackerIssueRef, TrackerIssue } from "@t3tools/contracts";
 
 // Fork-only state and assignee pickers for Linear and Jira issues; see CUSTOM_DEVELOPMENT.md.
 
-export const issueEditKey = (environmentId: EnvironmentId, ref: IssueRef) =>
+export const issueEditKey = (environmentId: EnvironmentId, ref: TrackerIssueRef) =>
   `${environmentId}\u0000${ref.tracker}:${ref.key}`;
 
 /** Milliseconds for Linear's ISO dates and Jira's `+0000` offsets; NaN when unreadable. */

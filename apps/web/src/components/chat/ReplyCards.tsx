@@ -1,3 +1,4 @@
+/* oxlint-disable t3code/no-untranslated-copy -- Fork-only English UI; see CUSTOM_DEVELOPMENT.md. */
 import { useAtomValue } from "@effect/atom-react";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
 import {
@@ -17,7 +18,7 @@ import { useOpenLink } from "~/browser/useOpenLink";
 import { useClientSettings } from "~/hooks/useSettings";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { readThreadTurnItems, useProject, useQuietThreadShell } from "~/state/entities";
-import { issueTrackerEnvironment } from "~/state/issueTrackers";
+import { issueTrackerEnvironment } from "~/state/forkIssueTrackers";
 import { useEnvironmentQuery } from "~/state/query";
 import { environmentThreadDetails } from "~/state/threads";
 import { useAtomCommand } from "~/state/use-atom-command";

@@ -1,3 +1,4 @@
+/* oxlint-disable t3code/no-untranslated-copy -- Fork-only English UI; see CUSTOM_DEVELOPMENT.md. */
 import {
   ISSUE_TRACKER_LABELS,
   type EnvironmentId,
@@ -24,7 +25,7 @@ import { useOpenLink } from "~/browser/useOpenLink";
 import { writeTextToClipboard } from "~/hooks/useCopyToClipboard";
 import { cn } from "~/lib/utils";
 import { useQuietThreadVisibleTurnItems } from "~/state/entities";
-import { issueTrackerEnvironment } from "~/state/issueTrackers";
+import { issueTrackerEnvironment } from "~/state/forkIssueTrackers";
 import { useEnvironmentQuery } from "~/state/query";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";

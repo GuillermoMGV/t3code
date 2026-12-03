@@ -1,3 +1,4 @@
+/* oxlint-disable t3code/no-untranslated-copy -- Fork-only English UI; see CUSTOM_DEVELOPMENT.md. */
 // Fork-only: several authors share the single `author` filter as comma-separated logins, so the
 // URL, the saved preferences and the wire contract keep their shape; see CUSTOM_DEVELOPMENT.md.
 import { resolvePullRequestAuthorFilter, type PullRequestListFilters } from "@t3tools/contracts";

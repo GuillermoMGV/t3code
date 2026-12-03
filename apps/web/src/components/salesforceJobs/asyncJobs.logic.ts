@@ -1,4 +1,5 @@
-﻿// Fork-only Async Jobs panel; see CUSTOM_DEVELOPMENT.md.
+/* oxlint-disable t3code/no-untranslated-copy -- Fork-only English UI; see CUSTOM_DEVELOPMENT.md. */
+// Fork-only Async Jobs panel; see CUSTOM_DEVELOPMENT.md.
 
 export const JOB_RANGES = [
   { hours: 1, label: "Last hour" },

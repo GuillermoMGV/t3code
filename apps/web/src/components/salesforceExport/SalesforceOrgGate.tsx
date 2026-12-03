@@ -1,3 +1,4 @@
+/* oxlint-disable t3code/no-untranslated-copy -- Fork-only English UI; see CUSTOM_DEVELOPMENT.md. */
 import type { EnvironmentId, SalesforceOrg, SalesforceState } from "@t3tools/contracts";
 import { ChevronDownIcon, CloudIcon, RotateCcwIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";

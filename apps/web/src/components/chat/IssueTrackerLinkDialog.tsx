@@ -1,9 +1,10 @@
+/* oxlint-disable t3code/no-untranslated-copy -- Fork-only English UI; see CUSTOM_DEVELOPMENT.md. */
 import {
   ISSUE_TRACKER_LABELS,
   parseIssueReference,
   type EnvironmentId,
   type IssueKey,
-  type IssueTrackerKind,
+  type TrackerKind,
   type ThreadId,
   type TrackerIssue,
 } from "@t3tools/contracts";
@@ -14,7 +15,7 @@ import {
 import { useState } from "react";
 
 import { cn } from "~/lib/utils";
-import { issueTrackerEnvironment } from "~/state/issueTrackers";
+import { issueTrackerEnvironment } from "~/state/forkIssueTrackers";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { Button } from "../ui/button";
 import {
@@ -32,14 +33,14 @@ import { IssueAssigneeBadge, IssueStateBadge } from "./IssueTrackerParts";
 import { moveSelectedIssue, resolveSelectedIssue } from "./issueTrackerRows.logic";
 import { useIssueSearch } from "./useIssueSearch";
 
-const PASTE_EXAMPLES: Readonly<Record<IssueTrackerKind, string>> = {
+const PASTE_EXAMPLES: Readonly<Record<TrackerKind, string>> = {
   linear: "https://linear.app/…/issue/PRO-123",
   jira: "https://…atlassian.net/browse/PRO-123",
 };
 
 interface IssueTrackerLinkDialogProps {
   open: boolean;
-  tracker: IssueTrackerKind;
+  tracker: TrackerKind;
   environmentId: EnvironmentId;
   threadId: ThreadId;
   onOpenChange: (open: boolean) => void;

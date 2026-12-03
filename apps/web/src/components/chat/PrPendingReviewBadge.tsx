@@ -1,3 +1,4 @@
+/* oxlint-disable t3code/no-untranslated-copy -- Fork-only English UI; see CUSTOM_DEVELOPMENT.md. */
 import type { PullRequestActor } from "@t3tools/contracts";
 import { UserRoundSearchIcon } from "lucide-react";
 

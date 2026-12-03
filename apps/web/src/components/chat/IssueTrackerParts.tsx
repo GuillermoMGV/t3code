@@ -1,4 +1,5 @@
-import type { IssueTrackerKind, TrackerIssue } from "@t3tools/contracts";
+/* oxlint-disable t3code/no-untranslated-copy -- Fork-only English UI; see CUSTOM_DEVELOPMENT.md. */
+import type { TrackerKind, TrackerIssue } from "@t3tools/contracts";
 import { CalendarIcon, SquareKanbanIcon, TicketIcon, UserRoundIcon } from "lucide-react";
 
 import { useNowMinute } from "~/hooks/useNowMinute";
@@ -13,7 +14,7 @@ export function IssueTrackerIcon({
   tracker,
   className,
 }: {
-  tracker: IssueTrackerKind;
+  tracker: TrackerKind;
   className?: string;
 }) {
   const Icon = TRACKER_ICONS[tracker];

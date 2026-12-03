@@ -1,3 +1,4 @@
+/* oxlint-disable t3code/no-untranslated-copy -- Fork-only English UI; see CUSTOM_DEVELOPMENT.md. */
 import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { deriveThreadTitleSeed } from "@t3tools/client-runtime/operations";
 import {
@@ -23,7 +24,7 @@ import { resolveProjectDefaultProviderModelSelection } from "~/providerInstances
 import { readProject, readThreadShells } from "~/state/entities";
 import { readEnvironment, readEnvironmentProviders } from "~/state/environments";
 import { gitEnvironment } from "~/state/git";
-import { issueTrackerEnvironment } from "~/state/issueTrackers";
+import { issueTrackerEnvironment } from "~/state/forkIssueTrackers";
 import { pullRequestEnvironment } from "~/state/pullRequests";
 import { useEnvironmentQuery } from "~/state/query";
 import { slackEnvironment } from "~/state/slack";

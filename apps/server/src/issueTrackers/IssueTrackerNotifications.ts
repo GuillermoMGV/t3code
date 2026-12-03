@@ -1,6 +1,6 @@
 import {
   IssueTrackerError,
-  type IssueTrackerKind,
+  type TrackerKind,
   type IssueTrackerNotificationsMutation,
   type IssueTrackerNotificationsResult,
   type NotificationSource,
@@ -107,7 +107,7 @@ const decodeStateFile = Schema.decodeEffect(StateFile);
 const encodeStateFile = Schema.encodeEffect(StateFile);
 
 const trackerError =
-  (tracker: IssueTrackerKind, reason: IssueTrackerError["reason"], detail: string) =>
+  (tracker: TrackerKind, reason: IssueTrackerError["reason"], detail: string) =>
   (cause: unknown): IssueTrackerError =>
     new IssueTrackerError({ tracker, reason, detail, cause });
 
@@ -146,7 +146,7 @@ const make = Effect.gen(function* () {
   const errors = new Map<NotificationSource, string>();
   let jiraAccount: { readonly key: string; readonly accountId: string } | null = null;
 
-  const readSecret = (tracker: IssueTrackerKind, name: string) =>
+  const readSecret = (tracker: TrackerKind, name: string) =>
     secrets
       .get(name)
       .pipe(

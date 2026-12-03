@@ -1,3 +1,4 @@
+/* oxlint-disable t3code/no-untranslated-copy -- Fork-only English UI; see CUSTOM_DEVELOPMENT.md. */
 import { useAtomValue } from "@effect/atom-react";
 import {
   ISSUE_TRACKER_LABELS,
@@ -16,7 +17,7 @@ import {
 } from "react";
 
 import { useOpenLink } from "~/browser/useOpenLink";
-import { issueTrackerEnvironment } from "~/state/issueTrackers";
+import { issueTrackerEnvironment } from "~/state/forkIssueTrackers";
 import { IssueFieldPicker, useShownIssue } from "../chat/IssueFieldPicker";
 import {
   IssueAssigneeChip,

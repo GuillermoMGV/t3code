@@ -1,3 +1,4 @@
+/* oxlint-disable t3code/no-untranslated-copy -- Fork-only English UI; see CUSTOM_DEVELOPMENT.md. */
 import type { SalesforceExecuteAnonymousResult } from "@t3tools/contracts";
 
 // Fork-only Execute Anonymous panel; see CUSTOM_DEVELOPMENT.md.

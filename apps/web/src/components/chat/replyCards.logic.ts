@@ -1,7 +1,7 @@
 import {
   findIssueReferences,
   IssueKey,
-  type IssueTrackerKind,
+  type TrackerKind,
   type TrackerIssue,
 } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
@@ -14,7 +14,7 @@ export type ReplyCardRef =
       readonly kind: "issue";
       readonly key: IssueKey;
       /** Known when the reply links the issue; null for a bare key, which any tracker may own. */
-      readonly tracker: IssueTrackerKind | null;
+      readonly tracker: TrackerKind | null;
     }
   | {
       readonly kind: "pullRequest";
@@ -77,7 +77,7 @@ function scanReplyCardRefs(text: string): ReplyCardRef[] {
   const prose = text.replace(FENCED_CODE, "");
   const found: Found[] = [];
   const issueAt = new Map<IssueKey, number>();
-  const addIssue = (key: IssueKey, tracker: IssueTrackerKind | null, index: number) => {
+  const addIssue = (key: IssueKey, tracker: TrackerKind | null, index: number) => {
     const known = issueAt.get(key);
     if (known === undefined) {
       issueAt.set(key, found.length);

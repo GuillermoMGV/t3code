@@ -1,3 +1,4 @@
+/* oxlint-disable t3code/no-untranslated-copy -- Fork-only English UI; see CUSTOM_DEVELOPMENT.md. */
 import {
   SKILL_TOOL_LABELS,
   type EnvironmentId,
@@ -44,7 +45,7 @@ import { toastManager } from "../../ui/toast";
 import { Toggle, ToggleGroup } from "../../ui/toggle-group";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../../ui/tooltip";
 import { useSettingsScope } from "../SettingsScopeContext";
-import { searchableSetting } from "../settingsSearch";
+import { useSearchableSetting } from "../settingsSearch";
 import { SettingsPageContainer, SettingsSection } from "../settingsLayout";
 import { SkillDetailDialog } from "./SkillDetailDialog";
 import {
@@ -61,6 +62,7 @@ import {
 
 // Fork-only Skills inventory; see CUSTOM_DEVELOPMENT.md.
 export function SkillsSettingsPanel() {
+  const searchableSetting = useSearchableSetting();
   const { environment } = useSettingsScope();
   if (environment?.connection.phase !== "connected") {
     return (
@@ -95,6 +97,7 @@ function SkillsInventoryView({
   environmentId: EnvironmentId;
   availableEditors: Parameters<typeof SkillDetailDialog>[0]["availableEditors"];
 }) {
+  const searchableSetting = useSearchableSetting();
   const query = useEnvironmentQuery(skillsEnvironment.inventory({ environmentId, input: {} }));
   const mutate = useAtomCommand(skillsEnvironment.mutate, { reportFailure: false });
   const [filter, setFilter] = useState<SkillsFilter>({ query: "", tool: "all", view: "all" });
@@ -303,6 +306,7 @@ function SkillsOverview({
   onFilterChange: (filter: SkillsFilter) => void;
   onRefresh: () => void;
 }) {
+  const searchableSetting = useSearchableSetting();
   const stats = [
     `${summary.total} skills`,
     `${summary.user} user`,

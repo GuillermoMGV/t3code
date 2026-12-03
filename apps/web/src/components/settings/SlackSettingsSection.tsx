@@ -1,3 +1,4 @@
+/* oxlint-disable t3code/no-untranslated-copy -- Fork-only English UI; see CUSTOM_DEVELOPMENT.md. */
 import type { EnvironmentId, SlackMutation } from "@t3tools/contracts";
 import {
   isAtomCommandInterrupted,
@@ -12,7 +13,7 @@ import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Spinner } from "../ui/spinner";
 import { toastManager } from "../ui/toast";
-import { searchableSetting } from "./settingsSearch";
+import { useSearchableSetting } from "./settingsSearch";
 import { SettingsRow, SettingsSection } from "./settingsLayout";
 
 // Fork-only Slack reviewer reminders and mentions; see CUSTOM_DEVELOPMENT.md.
@@ -21,6 +22,7 @@ const SCOPES = "chat:write, im:write, users:read, users:read.email, search:read"
 
 /** Connects a Slack user token and maps reviewers whose Slack account T3 Code cannot guess. */
 export function SlackSettingsSection({ environmentId }: { environmentId: EnvironmentId }) {
+  const searchableSetting = useSearchableSetting();
   const query = useEnvironmentQuery(slackEnvironment.state({ environmentId, input: {} }));
   const mutate = useAtomCommand(slackEnvironment.mutate, { reportFailure: false });
   const [token, setToken] = useState("");
