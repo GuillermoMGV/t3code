@@ -1,8 +1,8 @@
 import {
   findIssueReferences,
   type IssueKey,
-  type IssueRef,
-  type IssueTrackerKind,
+  type TrackerIssueRef,
+  type TrackerKind,
   type IssueTrackerLinkSource,
   type IssueTrackerThreadResult,
   type TrackerIssue,
@@ -13,8 +13,8 @@ const MAX_DETECTED_REFERENCES = 20;
 /** Linear and Jira issues referenced in the thread's own messages, oldest first. */
 export function collectThreadIssueReferences(
   items: ReadonlyArray<{ readonly item: { readonly type: string; readonly text?: unknown } }>,
-): IssueRef[] {
-  const found: IssueRef[] = [];
+): TrackerIssueRef[] {
+  const found: TrackerIssueRef[] = [];
   for (const { item } of items) {
     if (item.type !== "user_message" || typeof item.text !== "string") continue;
     for (const ref of findIssueReferences(item.text)) {
@@ -27,18 +27,18 @@ export function collectThreadIssueReferences(
 }
 
 export type IssueTrackerRowView =
-  | { readonly kind: "error"; readonly tracker: IssueTrackerKind; readonly message: string }
-  | { readonly kind: "connectToSee"; readonly tracker: IssueTrackerKind; readonly key: IssueKey }
-  | { readonly kind: "empty"; readonly tracker: IssueTrackerKind }
+  | { readonly kind: "error"; readonly tracker: TrackerKind; readonly message: string }
+  | { readonly kind: "connectToSee"; readonly tracker: TrackerKind; readonly key: IssueKey }
+  | { readonly kind: "empty"; readonly tracker: TrackerKind }
   | {
       readonly kind: "missing";
-      readonly tracker: IssueTrackerKind;
+      readonly tracker: TrackerKind;
       readonly key: IssueKey;
       readonly source: IssueTrackerLinkSource;
     }
   | {
       readonly kind: "issue";
-      readonly tracker: IssueTrackerKind;
+      readonly tracker: TrackerKind;
       readonly issue: TrackerIssue;
       readonly source: IssueTrackerLinkSource;
       readonly commentCount: number;

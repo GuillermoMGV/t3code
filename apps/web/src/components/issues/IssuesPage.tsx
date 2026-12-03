@@ -1,3 +1,4 @@
+/* oxlint-disable t3code/no-untranslated-copy -- Fork-only English UI; see CUSTOM_DEVELOPMENT.md. */
 import { RegistryContext } from "@effect/atom-react";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { pickableProjectGroups } from "@t3tools/client-runtime/state/project-grouping";
@@ -6,7 +7,7 @@ import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/model
 import {
   ISSUE_TRACKER_LABELS,
   type EnvironmentId,
-  type IssueTrackerKind,
+  type TrackerKind,
   type ScopedProjectRef,
   type TrackerIssue,
 } from "@t3tools/contracts";
@@ -30,7 +31,7 @@ import { useLocalStorage } from "~/hooks/useLocalStorage";
 import { useScratchProject } from "~/hooks/useScratchProject";
 import { buildSidebarProjectPickerEntries } from "~/sidebarProjectGrouping";
 import { useEnvironments, usePrimaryEnvironmentId } from "~/state/environments";
-import { issueTrackerEnvironment } from "~/state/issueTrackers";
+import { issueTrackerEnvironment } from "~/state/forkIssueTrackers";
 import { useEnvironmentQuery } from "~/state/query";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { buildThreadRouteParams } from "~/threadRoutes";
@@ -99,7 +100,7 @@ import { useThreadsByIssue } from "./useIssueThreads";
 
 const SETTINGS_PATH = "/settings/issue-trackers";
 
-const PASTE_EXAMPLES: Readonly<Record<IssueTrackerKind, string>> = {
+const PASTE_EXAMPLES: Readonly<Record<TrackerKind, string>> = {
   linear: "https://linear.app/…/issue/PRO-123",
   jira: "https://…atlassian.net/browse/PRO-123",
 };
@@ -139,8 +140,8 @@ function IssueTrackerTabs({
   environmentId: EnvironmentId;
   headerActions: HTMLElement | null;
 }) {
-  const search = useSearch({ from: "/_chat/issues" });
-  const navigate = useNavigate({ from: "/issues" });
+  const search = useSearch({ from: "/_chat/tickets" });
+  const navigate = useNavigate({ from: "/tickets" });
   const connections = useEnvironmentQuery(
     issueTrackerEnvironment.connections({ environmentId, input: {} }),
   );
@@ -216,7 +217,7 @@ function IssueList({
   me,
 }: {
   environmentId: EnvironmentId;
-  tracker: IssueTrackerKind;
+  tracker: TrackerKind;
   headerActions: HTMLElement | null;
   /** The connected account's name, which is how the tracker names the user as an assignee. */
   me: string | null;

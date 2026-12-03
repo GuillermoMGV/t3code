@@ -1,6 +1,6 @@
-import type { EnvironmentId, IssueSearchFilter, IssueTrackerKind } from "@t3tools/contracts";
+import type { EnvironmentId, IssueSearchFilter, TrackerKind } from "@t3tools/contracts";
 
-import { issueTrackerEnvironment } from "~/state/issueTrackers";
+import { issueTrackerEnvironment } from "~/state/forkIssueTrackers";
 import { useEnvironmentQuery } from "~/state/query";
 import { useDebouncedValue } from "~/state/queries";
 import { ISSUE_SEARCH_DEBOUNCE_MS, issueSearchQuery } from "./issueTrackerRows.logic";
@@ -13,7 +13,7 @@ import { ISSUE_SEARCH_DEBOUNCE_MS, issueSearchQuery } from "./issueTrackerRows.l
  */
 export function useIssueSearch(
   environmentId: EnvironmentId | null,
-  tracker: IssueTrackerKind,
+  tracker: TrackerKind,
   draft: string,
   /** What an empty draft lists; left out, the server lists the user's open issues. */
   scope?: "mine" | "recent",

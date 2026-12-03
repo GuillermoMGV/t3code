@@ -1,8 +1,9 @@
+/* oxlint-disable t3code/no-untranslated-copy -- Fork-only English UI; see CUSTOM_DEVELOPMENT.md. */
 import { ISSUE_TRACKER_LABELS, type ScopedThreadRef, type TrackerIssue } from "@t3tools/contracts";
 import { CalendarIcon, UserRoundIcon } from "lucide-react";
 
 import { useNowMinute } from "~/hooks/useNowMinute";
-import { issueTrackerEnvironment } from "~/state/issueTrackers";
+import { issueTrackerEnvironment } from "~/state/forkIssueTrackers";
 import { useEnvironmentQuery } from "~/state/query";
 import { issueDueDateView } from "../chat/issueDueDate.logic";
 import { assigneeInitials } from "../chat/issueTrackerRows.logic";

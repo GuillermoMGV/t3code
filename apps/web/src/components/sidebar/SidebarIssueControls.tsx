@@ -1,3 +1,4 @@
+/* oxlint-disable t3code/no-untranslated-copy -- Fork-only English UI; see CUSTOM_DEVELOPMENT.md. */
 import { RegistryContext, useAtom, useAtomValue } from "@effect/atom-react";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import type { EnvironmentId } from "@t3tools/contracts";
@@ -5,7 +6,7 @@ import { Atom } from "effect/reactivity";
 import { RefreshCwIcon, TicketIcon } from "lucide-react";
 import { useContext, useState } from "react";
 
-import { issueTrackerEnvironment, threadIssuesAtom } from "~/state/issueTrackers";
+import { issueTrackerEnvironment, threadIssuesAtom } from "~/state/forkIssueTrackers";
 import { threadIssueKey } from "../issues/issuesPage.logic";
 import { useAtomCommand } from "~/state/use-atom-command";
 import {

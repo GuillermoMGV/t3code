@@ -1,3 +1,4 @@
+/* oxlint-disable t3code/no-untranslated-copy -- Fork-only English UI; see CUSTOM_DEVELOPMENT.md. */
 // Fork-only Salesforce Export panel; see CUSTOM_DEVELOPMENT.md.
 
 import { isSalesforceRecordId } from "../chat/salesforceRecordIds.logic";

@@ -1,3 +1,4 @@
+/* oxlint-disable t3code/no-untranslated-copy -- Fork-only English UI; see CUSTOM_DEVELOPMENT.md. */
 // Fork-only usage limits beside the composer; see CUSTOM_DEVELOPMENT.md.
 import type {
   ProviderInstanceId,
@@ -5,19 +6,18 @@ import type {
   ServerProviderUsageWindow,
   UsageLimitSourceSnapshots,
 } from "@t3tools/contracts";
-import {
-  collectProviderUsageLimits,
-  formatDuration,
-  limitsNotice,
-  remainingPercent,
-} from "@t3tools/shared/usageLimits";
+import { collectProviderUsageLimits, remainingPercent } from "@t3tools/shared/usageLimits";
 
 import { useNowMinute } from "../../hooks/useNowMinute";
 import { usePrimarySettings } from "../../hooks/useSettings";
 import { cn } from "../../lib/utils";
 import { formatUpcomingTimestamp } from "../../timestampFormat";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
-import { windowsForModel } from "./ComposerCornerUsage.logic";
+import {
+  formatResetDuration,
+  hasReadableLimits,
+  windowsForModel,
+} from "./ComposerCornerUsage.logic";
 
 // Shown only when the gutter beside the centered composer fits the column.
 const VISIBLE_WHEN_ROOM = {
@@ -45,7 +45,7 @@ export function ComposerCornerUsage({
   const limits =
     report?.accounts.find((entry) => entry.instanceId === providerInstanceId)?.limits ??
     providers.find((provider) => provider.instanceId === providerInstanceId)?.usageLimits;
-  if (!limits || limitsNotice(limits) !== null) return null;
+  if (!limits || !hasReadableLimits(limits)) return null;
   const windows = windowsForModel(limits.windows, model);
   if (windows.length === 0) return null;
 
@@ -123,7 +123,7 @@ function CornerRow({
           </span>
           {window.resetsAt && resetsAt > now ? (
             <span className="text-muted-foreground">
-              Resets in {formatDuration(resetsAt - now)} ·{" "}
+              Resets in {formatResetDuration(resetsAt - now)} ·{" "}
               {formatUpcomingTimestamp(window.resetsAt, timestampFormat, now)}
             </span>
           ) : null}

@@ -1,6 +1,8 @@
+/* oxlint-disable t3code/no-untranslated-copy -- Fork-only English UI; see CUSTOM_DEVELOPMENT.md. */
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import { CalendarClockIcon } from "lucide-react";
 
+import { useClientSettings } from "~/hooks/useSettings";
 import { cn } from "~/lib/utils";
 import { useEnvironmentQuery } from "~/state/query";
 import { serverEnvironment } from "~/state/server";
@@ -14,6 +16,7 @@ export function SidebarThreadSchedulerIcon({ threadRef }: { threadRef: ScopedThr
   const { data } = useEnvironmentQuery(
     serverEnvironment.scheduledTasksLive({ environmentId: threadRef.environmentId, input: {} }),
   );
+  const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
   const tasks = (data?.tasks ?? []).filter((task) => task.threadId === threadRef.threadId);
   if (tasks.length === 0) return null;
   const active = tasks.some((task) => task.enabled);
@@ -40,7 +43,8 @@ export function SidebarThreadSchedulerIcon({ threadRef }: { threadRef: ScopedThr
       <TooltipPopup side="top">
         {tasks.map((task) => (
           <div key={task.id}>
-            {task.title} · {scheduleLabel(task.schedule, data?.timeZone, task.nextRunAt)}
+            {task.title} ·{" "}
+            {scheduleLabel(task.schedule, timestampFormat, data?.timeZone, task.nextRunAt)}
             {task.enabled ? "" : " · paused"}
           </div>
         ))}

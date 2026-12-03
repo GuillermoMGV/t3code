@@ -1,6 +1,10 @@
 import type { EnvironmentConnectionPhase } from "@t3tools/client-runtime/connection";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
-import { parsePullRequestQuery } from "@t3tools/client-runtime/pull-request-query";
+import {
+  boundPullRequestFilters,
+  combinePullRequestFilters,
+  parsePullRequestQuery,
+} from "@t3tools/client-runtime/pull-request-query";
 import {
   type EnvironmentId,
   type ProjectId,
@@ -18,7 +22,7 @@ import {
   findProjectForRepository,
   findScopedProject,
   matchesPullRequestFilters,
-  pullRequestDiffStatKey,
+  readPullRequestDiffStat,
   pullRequestEntryKey,
   pullRequestEntryViewer,
   pullRequestEnvironmentSetKey,
@@ -45,17 +49,17 @@ import { pullRequestListEntryId } from "./pullRequestListGroups.logic";
 import { hostPullRequestFilters } from "./pullRequestAuthorFilter.logic";
 
 export interface PullRequestsSearch extends PullRequestListPreferences {
-  readonly selectedUrl?: string;
-  readonly environmentId?: EnvironmentId;
-  readonly projectId?: ProjectId;
-  readonly host?: string;
-  readonly repository?: string;
-  readonly number?: number;
-  readonly selectedProjectId?: ProjectId;
-  readonly selectedHost?: string;
-  readonly selectedEnvironmentId?: EnvironmentId;
+  readonly selectedUrl?: string | undefined;
+  readonly environmentId?: EnvironmentId | undefined;
+  readonly projectId?: ProjectId | undefined;
+  readonly host?: string | undefined;
+  readonly repository?: string | undefined;
+  readonly number?: number | undefined;
+  readonly selectedProjectId?: ProjectId | undefined;
+  readonly selectedHost?: string | undefined;
+  readonly selectedEnvironmentId?: EnvironmentId | undefined;
   /** Fork-only: show only pull requests that merge into this branch. */
-  readonly base?: string;
+  readonly base?: string | undefined;
 }
 
 const SEARCH_DEBOUNCE_MS = 250;
@@ -226,9 +230,11 @@ export function usePullRequestQueryFilters(search: PullRequestsSearch, typedQuer
   const menuFiltered = Object.keys(menuFilters).length > 0;
   const hostMenuFilters = hostPullRequestFilters(menuFilters);
   const hostMenuFiltered = Object.keys(hostMenuFilters).length > 0;
-  const filters = { ...hostMenuFilters, ...sentParsed.filters };
+  const filters = boundPullRequestFilters(
+    combinePullRequestFilters(hostMenuFilters, sentParsed.filters),
+  );
   const hasFilters = Object.keys(filters).length > 0;
-  const localFilters = { ...menuFilters, ...typedParsed.filters };
+  const localFilters = combinePullRequestFilters(menuFilters, typedParsed.filters);
   const hasLocalFilters = Object.keys(localFilters).length > 0;
   return {
     sentQuery,
@@ -321,7 +327,8 @@ export function usePullRequestDisplayGroups({
       sort,
       text,
       (entry) =>
-        entry.additions + entry.deletions > 0 || statsByRow.has(pullRequestDiffStatKey(entry)),
+        entry.additions + entry.deletions > 0 ||
+        readPullRequestDiffStat(statsByRow, entry) !== undefined,
       involvement,
     );
   })();

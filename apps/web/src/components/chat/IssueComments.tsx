@@ -1,9 +1,10 @@
+/* oxlint-disable t3code/no-untranslated-copy -- Fork-only English UI; see CUSTOM_DEVELOPMENT.md. */
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { useAtom, useAtomValue } from "@effect/atom-react";
 import {
   ISSUE_TRACKER_LABELS,
   type EnvironmentId,
-  type IssueTrackerKind,
+  type TrackerKind,
   type ScopedThreadRef,
   type ThreadId,
   type TrackerIssue,
@@ -18,7 +19,7 @@ import { useNowMinute } from "~/hooks/useNowMinute";
 import { ensureLocalApi } from "~/localApi";
 import ChatMarkdown from "../ChatMarkdown";
 import { useQuietThreadVisibleTurnItems } from "~/state/entities";
-import { issueTrackerEnvironment } from "~/state/issueTrackers";
+import { issueTrackerEnvironment } from "~/state/forkIssueTrackers";
 import { useEnvironmentQuery } from "~/state/query";
 import { Button } from "../ui/button";
 import {
@@ -43,7 +44,7 @@ import { ThreadDetailsControl } from "./ThreadDetailsControl";
 
 // Fork-only ticket comments and status changes modal; see CUSTOM_DEVELOPMENT.md.
 
-type OpenComments = { readonly threadKey: string; readonly tracker: IssueTrackerKind };
+type OpenComments = { readonly threadKey: string; readonly tracker: TrackerKind };
 
 const threadKeyOf = (environmentId: EnvironmentId, threadId: ThreadId) =>
   `${environmentId}:${threadId}`;
@@ -65,7 +66,7 @@ export function IssueCommentsToggle({
 }: {
   environmentId: EnvironmentId;
   threadId: ThreadId;
-  tracker: IssueTrackerKind;
+  tracker: TrackerKind;
   commentCount: number;
   statusChangeCount: number;
 }) {
@@ -126,7 +127,7 @@ function CommentsCard({
 }: {
   environmentId: EnvironmentId;
   threadId: ThreadId;
-  tracker: IssueTrackerKind;
+  tracker: TrackerKind;
   composerRef: ComposerHandleRef;
 }) {
   const [, setOpen] = useAtom(openCommentsAtom);

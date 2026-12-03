@@ -1,7 +1,8 @@
+/* oxlint-disable t3code/no-untranslated-copy -- Fork-only English UI; see CUSTOM_DEVELOPMENT.md. */
 import { DEFAULT_UNIFIED_SETTINGS } from "@t3tools/contracts/settings";
 
 import { Switch } from "../ui/switch";
-import { searchableSetting } from "./settingsSearch";
+import { useSearchableSetting } from "./settingsSearch";
 import { SettingResetButton, SettingsRow, SettingsSection } from "./settingsLayout";
 import { useScopedSettings, useUpdateScopedSettings } from "./useScopedSettings";
 
@@ -23,6 +24,7 @@ const ROWS = [
 ] as const;
 
 export function ReplyCardsSettingsSection() {
+  const searchableSetting = useSearchableSetting();
   const settings = useScopedSettings();
   const updateSettings = useUpdateScopedSettings();
   return (
@@ -38,7 +40,7 @@ export function ReplyCardsSettingsSection() {
             resetAction={
               settings[row.setting] !== defaultValue ? (
                 <SettingResetButton
-                  label={row.label}
+                  ariaLabel={`Reset ${row.label} to default`}
                   onClick={() => updateSettings({ [row.setting]: defaultValue })}
                 />
               ) : null

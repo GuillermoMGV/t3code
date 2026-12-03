@@ -1,8 +1,9 @@
+/* oxlint-disable t3code/no-untranslated-copy -- Fork-only English UI; see CUSTOM_DEVELOPMENT.md. */
 import {
   ISSUE_TRACKER_LABELS,
   type EnvironmentId,
-  type IssueTrackerConnection,
-  type IssueTrackerKind,
+  type TrackerConnection,
+  type TrackerKind,
   type IssueTrackerMutation,
 } from "@t3tools/contracts";
 import {
@@ -11,7 +12,7 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import { useState, type ReactNode } from "react";
 
-import { issueTrackerEnvironment } from "../../state/issueTrackers";
+import { issueTrackerEnvironment } from "../../state/forkIssueTrackers";
 import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { Button } from "../ui/button";
@@ -19,12 +20,13 @@ import { Input } from "../ui/input";
 import { Spinner } from "../ui/spinner";
 import { toastManager } from "../ui/toast";
 import { useSettingsScope } from "./SettingsScopeContext";
-import { searchableSetting } from "./settingsSearch";
+import { useSearchableSetting } from "./settingsSearch";
 import { SlackSettingsSection } from "./SlackSettingsSection";
 import { SettingsPageContainer, SettingsRow, SettingsSection } from "./settingsLayout";
 
 // Fork-only Linear and Jira integration; see CUSTOM_DEVELOPMENT.md.
 export function IssueTrackersSettingsPanel() {
+  const searchableSetting = useSearchableSetting();
   const { environment } = useSettingsScope();
   if (environment?.connection.phase !== "connected") {
     return (
@@ -49,7 +51,7 @@ function IssueTrackerConnections({ environmentId }: { environmentId: Environment
   const query = useEnvironmentQuery(
     issueTrackerEnvironment.connections({ environmentId, input: {} }),
   );
-  const connectionOf = (tracker: IssueTrackerKind) =>
+  const connectionOf = (tracker: TrackerKind) =>
     query.data?.trackers.find((connection) => connection.tracker === tracker) ?? null;
   const sectionProps = {
     environmentId,
@@ -124,9 +126,9 @@ function TrackerSection({
   toMutation,
   onChanged,
 }: {
-  tracker: IssueTrackerKind;
+  tracker: TrackerKind;
   environmentId: EnvironmentId;
-  connection: IssueTrackerConnection | null;
+  connection: TrackerConnection | null;
   loading: boolean;
   loadError: string | null;
   help: ReactNode;
@@ -134,6 +136,7 @@ function TrackerSection({
   toMutation: (values: Readonly<Record<string, string>>) => IssueTrackerMutation;
   onChanged: () => void;
 }) {
+  const searchableSetting = useSearchableSetting();
   const label = ISSUE_TRACKER_LABELS[tracker];
   const mutate = useAtomCommand(issueTrackerEnvironment.mutate, { reportFailure: false });
   const [values, setValues] = useState<Record<string, string>>({});

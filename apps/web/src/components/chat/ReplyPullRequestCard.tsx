@@ -1,3 +1,4 @@
+/* oxlint-disable t3code/no-untranslated-copy -- Fork-only English UI; see CUSTOM_DEVELOPMENT.md. */
 import { useAtomValue } from "@effect/atom-react";
 import { resolvePullRequestPreviewTarget } from "@t3tools/client-runtime/change-request-links";
 import type { ProjectId, PullRequestRef, ScopedThreadRef, ServerConfig } from "@t3tools/contracts";

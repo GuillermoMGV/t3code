@@ -1,7 +1,8 @@
+/* oxlint-disable t3code/no-untranslated-copy -- Fork-only English UI; see CUSTOM_DEVELOPMENT.md. */
 import {
   IssueSearchFilter,
-  type IssueTrackerConnection,
-  type IssueTrackerKind,
+  type TrackerConnection,
+  type TrackerKind,
   type TrackerIssue,
 } from "@t3tools/contracts";
 
@@ -84,9 +85,9 @@ export function issueThreadPrompt(issue: Pick<TrackerIssue, "key" | "title" | "u
 
 /** The tab to show: the requested tracker while connected, otherwise the first connected one. */
 export function resolveIssuesTracker(
-  connections: ReadonlyArray<Pick<IssueTrackerConnection, "tracker" | "connected">>,
-  requested: IssueTrackerKind | undefined,
-): IssueTrackerKind | null {
+  connections: ReadonlyArray<Pick<TrackerConnection, "tracker" | "connected">>,
+  requested: TrackerKind | undefined,
+): TrackerKind | null {
   const connected = connections.filter((connection) => connection.connected);
   if (connected.some((connection) => connection.tracker === requested)) return requested ?? null;
   return connected[0]?.tracker ?? null;
@@ -109,18 +110,18 @@ export type IssueListFilter = IssueSearchFilter;
 export const EMPTY_ISSUE_LIST_FILTER: IssueListFilter = { states: [], assignees: [], projects: [] };
 
 /** The project each tracker opens on until the user picks another (names as the tracker has them). */
-const DEFAULT_ISSUE_PROJECTS: Readonly<Record<IssueTrackerKind, ReadonlyArray<string>>> = {
+const DEFAULT_ISSUE_PROJECTS: Readonly<Record<TrackerKind, ReadonlyArray<string>>> = {
   linear: ["Salesforce"],
   jira: ["Proyecto Salesforce"],
 };
 
-export const defaultIssueListFilter = (tracker: IssueTrackerKind): IssueListFilter => ({
+export const defaultIssueListFilter = (tracker: TrackerKind): IssueListFilter => ({
   ...EMPTY_ISSUE_LIST_FILTER,
   projects: DEFAULT_ISSUE_PROJECTS[tracker],
 });
 
 /** One remembered filter per tracker, so Linear and Jira states never mix. */
-export const issueListFilterStorageKey = (tracker: IssueTrackerKind) =>
+export const issueListFilterStorageKey = (tracker: TrackerKind) =>
   `t3code:issues-filter:${tracker}:v2`;
 
 const issueListFilterCount = (filter: IssueListFilter) =>

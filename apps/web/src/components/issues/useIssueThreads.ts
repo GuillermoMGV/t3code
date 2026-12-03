@@ -1,7 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 
 import { useThreadShells } from "~/state/entities";
-import { threadIssuesAtom } from "~/state/issueTrackers";
+import { threadIssuesAtom } from "~/state/forkIssueTrackers";
 import { threadsByIssue } from "./issuesPage.logic";
 
 // Fork-only Issues page and notifications bell; see CUSTOM_DEVELOPMENT.md.

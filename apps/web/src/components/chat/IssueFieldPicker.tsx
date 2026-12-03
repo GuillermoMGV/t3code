@@ -1,3 +1,4 @@
+/* oxlint-disable t3code/no-untranslated-copy -- Fork-only English UI; see CUSTOM_DEVELOPMENT.md. */
 import { useAtomValue } from "@effect/atom-react";
 import {
   ISSUE_TRACKER_LABELS,
@@ -9,7 +10,7 @@ import { CheckIcon, UserRoundIcon } from "lucide-react";
 import { useState, type ReactNode, type SyntheticEvent } from "react";
 
 import { cn } from "~/lib/utils";
-import { editedIssueAtom, issueTrackerEnvironment } from "~/state/issueTrackers";
+import { editedIssueAtom, issueTrackerEnvironment } from "~/state/forkIssueTrackers";
 import { formatEnvironmentQueryError, useEnvironmentQuery } from "~/state/query";
 import { useAtomCommand } from "~/state/use-atom-command";
 import {

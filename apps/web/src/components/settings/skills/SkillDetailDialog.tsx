@@ -1,3 +1,4 @@
+/* oxlint-disable t3code/no-untranslated-copy -- Fork-only English UI; see CUSTOM_DEVELOPMENT.md. */
 import {
   SKILL_TOOL_LABELS,
   type EditorId,
@@ -12,7 +13,7 @@ import {
 import { CopyIcon, ExternalLinkIcon, Trash2Icon, TriangleAlertIcon } from "lucide-react";
 
 import { useOpenInPreferredEditor } from "../../../editorPreferences";
-import { writeTextToClipboard } from "../../../hooks/useCopyToClipboard";
+import { namedClipboardTarget, writeTextToClipboard } from "../../../hooks/useCopyToClipboard";
 import { skillsEnvironment } from "../../../state/skills";
 import { useEnvironmentQuery } from "../../../state/query";
 import ChatMarkdown from "../../ChatMarkdown";
@@ -117,7 +118,9 @@ export function SkillDetailDialog({
                   size="icon-micro"
                   variant="ghost-muted"
                   aria-label="Copy folder path"
-                  onClick={() => void writeTextToClipboard(skill.directory, "path")}
+                  onClick={() =>
+                    void writeTextToClipboard(skill.directory, namedClipboardTarget("folder path"))
+                  }
                 >
                   <CopyIcon />
                 </Button>

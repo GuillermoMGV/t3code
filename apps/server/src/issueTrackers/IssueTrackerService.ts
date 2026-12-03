@@ -1,12 +1,12 @@
 import {
   IssueKey,
   IssueTrackerError,
-  type IssueTrackerConnection,
+  type TrackerConnection,
   type IssueTrackerConnectionsResult,
   type IssueTrackerFilterOptionsResult,
   type IssueTrackerEditOptionsResult,
-  type IssueRef,
-  type IssueTrackerKind,
+  type TrackerIssueRef,
+  type TrackerKind,
   type IssueTrackerLinkSource,
   type IssueTrackerMutation,
   type IssueTrackerMutationResult,
@@ -42,7 +42,7 @@ import { issueThreadTitle, renameLinkedThread } from "./issueThreadTitle.ts";
 import { type JiraCredentials, makeJiraApi, normalizeJiraSiteUrl } from "./jiraApi.ts";
 import { makeLinearApi } from "./linearApi.ts";
 
-const TRACKERS = ["linear", "jira"] as const satisfies ReadonlyArray<IssueTrackerKind>;
+const TRACKERS = ["linear", "jira"] as const satisfies ReadonlyArray<TrackerKind>;
 const LINEAR_KEY_SECRET = "linear-api-key";
 const JIRA_SECRET = "jira-credentials";
 const LINKS_FILE = "issue-tracker-links.json";
@@ -137,7 +137,7 @@ export function applyThreadLinkMutation(
 }
 
 const storageError =
-  (tracker: IssueTrackerKind, detail: string) =>
+  (tracker: TrackerKind, detail: string) =>
   (cause: unknown): IssueTrackerError =>
     new IssueTrackerError({ tracker, reason: "storage", detail, cause });
 
@@ -151,10 +151,10 @@ export class IssueTrackerService extends Context.Service<
       input: IssueTrackerSearchInput,
     ) => Effect.Effect<IssueTrackerSearchResult, IssueTrackerError>;
     readonly getFilterOptions: (
-      tracker: IssueTrackerKind,
+      tracker: TrackerKind,
     ) => Effect.Effect<IssueTrackerFilterOptionsResult, IssueTrackerError>;
     readonly getEditOptions: (
-      ref: IssueRef,
+      ref: TrackerIssueRef,
     ) => Effect.Effect<IssueTrackerEditOptionsResult, IssueTrackerError>;
     readonly getConnections: Effect.Effect<IssueTrackerConnectionsResult, IssueTrackerError>;
     readonly getThreadSummaries: Effect.Effect<IssueTrackerSummariesResult, IssueTrackerError>;
@@ -185,7 +185,7 @@ const make = Effect.gen(function* () {
   const writeLock = yield* Semaphore.make(1);
   const threadLocks = yield* KeyedLock.make<ThreadId>();
 
-  const readSecret = (tracker: IssueTrackerKind, name: string) =>
+  const readSecret = (tracker: TrackerKind, name: string) =>
     secrets
       .get(name)
       .pipe(
@@ -251,7 +251,7 @@ const make = Effect.gen(function* () {
   );
 
   /** Fetches one issue with whichever credentials the tracker has. */
-  const fetchIssue = (tracker: IssueTrackerKind, key: IssueKey) =>
+  const fetchIssue = (tracker: TrackerKind, key: IssueKey) =>
     tracker === "linear"
       ? readLinearKey.pipe(
           Effect.flatMap(
@@ -271,7 +271,7 @@ const make = Effect.gen(function* () {
         );
 
   /** Undefined when comments and status changes cannot be read; the issue row still shows. */
-  const fetchActivity = (tracker: IssueTrackerKind, key: IssueKey) =>
+  const fetchActivity = (tracker: TrackerKind, key: IssueKey) =>
     (tracker === "linear"
       ? readLinearKey.pipe(
           Effect.flatMap(
@@ -301,7 +301,7 @@ const make = Effect.gen(function* () {
     string,
     { readonly issue: TrackerIssue | null; readonly at: number }
   >();
-  const fetchAndCache = (tracker: IssueTrackerKind, key: IssueKey) =>
+  const fetchAndCache = (tracker: TrackerKind, key: IssueKey) =>
     fetchIssue(tracker, key).pipe(
       Effect.tap((issue) =>
         Clock.currentTimeMillis.pipe(
@@ -315,7 +315,7 @@ const make = Effect.gen(function* () {
     );
 
   const fetchTitle = Effect.fn("IssueTrackerService.fetchTitle")(function* (
-    tracker: IssueTrackerKind,
+    tracker: TrackerKind,
     key: IssueKey,
   ) {
     const issue = Option.getOrNull(yield* fetchAndCache(tracker, key));
@@ -354,7 +354,7 @@ const make = Effect.gen(function* () {
       ),
     );
 
-  const isConnected = (tracker: IssueTrackerKind) =>
+  const isConnected = (tracker: TrackerKind) =>
     tracker === "linear"
       ? readLinearKey.pipe(Effect.map(Option.isSome))
       : readJiraCredentials.pipe(Effect.map(Option.isSome));
@@ -403,22 +403,24 @@ const make = Effect.gen(function* () {
         : [{ tracker: row.tracker, key: row.link.key }],
     );
     if (detectedNow.length > 0) {
-      yield* writeLock
-        .withPermits(1)(
-          Effect.gen(function* () {
-            const latest = yield* readLinks;
-            const current = latest.threads[input.threadId] ?? {};
-            const next: ThreadLinks = Object.assign(
-              { ...current },
-              ...detectedNow.map(({ tracker, key }) => ({
-                [tracker]: { ...current[tracker], detected: key },
-              })),
-            );
-            yield* writeLinks({ threads: { ...latest.threads, [input.threadId]: next } });
-          }),
-        )
-        // Remembering the detection only helps the thread list; the panel answer stands without it.
-        .pipe(Effect.ignore);
+      yield* (
+        writeLock
+          .withPermits(1)(
+            Effect.gen(function* () {
+              const latest = yield* readLinks;
+              const current = latest.threads[input.threadId] ?? {};
+              const next: ThreadLinks = Object.assign(
+                { ...current },
+                ...detectedNow.map(({ tracker, key }) => ({
+                  [tracker]: { ...current[tracker], detected: key },
+                })),
+              );
+              yield* writeLinks({ threads: { ...latest.threads, [input.threadId]: next } });
+            }),
+          )
+          // Remembering the detection only helps the thread list; the panel answer stands without it.
+          .pipe(Effect.ignore)
+      );
     }
     return { rows };
   });
@@ -473,7 +475,7 @@ const make = Effect.gen(function* () {
   const keyCache = new Map<string, { readonly issue: TrackerIssue | null; readonly at: number }>();
   const lookupKey = Effect.fn("IssueTrackerService.lookupKey")(function* (
     key: IssueKey,
-    connected: Readonly<Record<IssueTrackerKind, boolean>>,
+    connected: Readonly<Record<TrackerKind, boolean>>,
   ) {
     for (const tracker of TRACKERS) {
       if (!connected[tracker]) continue;
@@ -550,7 +552,7 @@ const make = Effect.gen(function* () {
   });
 
   const getFilterOptions = Effect.fn("IssueTrackerService.getFilterOptions")(function* (
-    tracker: IssueTrackerKind,
+    tracker: TrackerKind,
   ) {
     if (tracker === "linear") {
       const apiKey = yield* readLinearKey;
@@ -562,7 +564,9 @@ const make = Effect.gen(function* () {
     return yield* jira.filterOptions(credentials.value);
   });
 
-  const getEditOptions = Effect.fn("IssueTrackerService.getEditOptions")(function* (ref: IssueRef) {
+  const getEditOptions = Effect.fn("IssueTrackerService.getEditOptions")(function* (
+    ref: TrackerIssueRef,
+  ) {
     if (ref.tracker === "linear") {
       const apiKey = yield* readLinearKey;
       if (Option.isNone(apiKey)) return yield* notConnected("linear");
@@ -600,9 +604,7 @@ const make = Effect.gen(function* () {
     return Option.isSome(issue) && issue.value !== null ? { issue: issue.value } : {};
   });
 
-  const connection = Effect.fn("IssueTrackerService.connection")(function* (
-    tracker: IssueTrackerKind,
-  ) {
+  const connection = Effect.fn("IssueTrackerService.connection")(function* (tracker: TrackerKind) {
     if (tracker === "linear") {
       const apiKey = yield* readLinearKey;
       if (Option.isNone(apiKey)) return disconnectedConnection("linear");
@@ -736,7 +738,7 @@ const make = Effect.gen(function* () {
   });
 });
 
-const notConnected = (tracker: IssueTrackerKind) =>
+const notConnected = (tracker: TrackerKind) =>
   Effect.fail(
     new IssueTrackerError({
       tracker,
@@ -745,7 +747,7 @@ const notConnected = (tracker: IssueTrackerKind) =>
     }),
   );
 
-const disconnectedConnection = (tracker: IssueTrackerKind): IssueTrackerConnection => ({
+const disconnectedConnection = (tracker: TrackerKind): TrackerConnection => ({
   tracker,
   connected: false,
   account: null,
@@ -754,10 +756,10 @@ const disconnectedConnection = (tracker: IssueTrackerKind): IssueTrackerConnecti
 });
 
 const connectedConnection = (
-  tracker: IssueTrackerKind,
+  tracker: TrackerKind,
   account: string | null,
   site: string | null,
   error: string | null,
-): IssueTrackerConnection => ({ tracker, connected: true, account, site, error });
+): TrackerConnection => ({ tracker, connected: true, account, site, error });
 
 export const layer = Layer.effect(IssueTrackerService, make);
