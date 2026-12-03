@@ -21,7 +21,7 @@ import {
 } from "../../navigationHistory";
 import { primaryServerKeybindingsAtom } from "../../state/server";
 import { cn } from "../../lib/utils";
-import { useIssuesSupported, usePullRequestsSupported } from "../../state/environments";
+import { usePullRequestsSupported } from "../../state/environments";
 import { T3Wordmark } from "../T3Wordmark";
 import {
   resolveEnvironmentIdentificationPillLabel,
@@ -41,8 +41,6 @@ import {
 } from "../ui/sidebar";
 import { SidebarIssueNotificationsItem } from "./SidebarIssueNotifications";
 import { readPullRequestListPreferences } from "../pullRequest/pullRequestListPreferences";
-import { readIssueListPreferences } from "../issue/issueListPreferences";
-import { IssueGlyph } from "../issue/issuePresentation";
 import { isSidebarUtilityPage, useNavigateToMainApp } from "./mainAppLocation";
 import { SidebarThreadUndoNotice } from "./SidebarThreadUndoNotice";
 import { SidebarHostPressureWarning } from "./SidebarHostPressureWarning";
@@ -242,7 +240,6 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
     select: (location) => isSidebarUtilityPage(location.pathname),
   });
   const pullRequestsSupported = usePullRequestsSupported();
-  const issuesSupported = useIssuesSupported();
   const closeMobileSidebar = () => {
     if (isMobile) {
       setOpenMobile(false);
@@ -254,10 +251,6 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
       to: "/pull-requests",
       search: readPullRequestListPreferences(),
     });
-  };
-  const handleIssuesClick = () => {
-    closeMobileSidebar();
-    void navigate({ to: "/issues", search: readIssueListPreferences() });
   };
   const handleSettingsClick = () => {
     closeMobileSidebar();
@@ -301,17 +294,10 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
               onClick={handlePullRequestsClick}
             />
           ) : null}
-          {issuesSupported ? (
-            <SidebarUtilityItem
-              icon={<IssueGlyph.issue />}
-              label={gt({ context: "sidebar link to the list of issues" })`Issues`}
-              onClick={handleIssuesClick}
-            />
-          ) : null}
-          {/* Fork-only Tickets page (Linear and Jira); see CUSTOM_DEVELOPMENT.md. */}
+          {/* Fork: the Linear/Jira Tickets page replaces the official Issues entry; see CUSTOM_DEVELOPMENT.md. */}
           <SidebarUtilityItem
             icon={<TicketIcon />}
-            label="Tickets"
+            label={gt({ context: "sidebar link to the list of issues" })`Issues`}
             onClick={() => {
               closeMobileSidebar();
               void navigate({ to: "/tickets" });
@@ -320,7 +306,7 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
           {/* Fork-only shortcut to scheduled tasks; see CUSTOM_DEVELOPMENT.md. */}
           <SidebarUtilityItem
             icon={<CalendarClockIcon />}
-            label="Scheduled tasks"
+            label={gt`Scheduled tasks`}
             onClick={() => {
               closeMobileSidebar();
               void navigate({ to: "/settings/scheduled-tasks" });

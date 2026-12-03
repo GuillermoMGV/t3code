@@ -94,7 +94,7 @@ Funciones propias de este fork. Cada una vive sobre todo en archivos nuevos; la 
 
 Convivencia con el sistema oficial de issues (desde la sincronización del 03-12-2026):
 
-- El oficial tiene su propia página **Issues** (`/issues`), su `state/issueTrackers.ts` y sus tipos `IssueRef`, `IssueTrackerKind` e `IssueTrackerConnection`. Lo del fork se llama ahora **Tickets** (`/tickets`, `routes/_chat.tickets.tsx`), `state/forkIssueTrackers.ts` y `TrackerIssueRef`, `TrackerKind` y `TrackerConnection`. En `ws.ts`, el servicio del fork se enlaza como `forkIssueTrackers`, y `issueTrackers` es el oficial (`IssueTrackerConnections`). Las conexiones y los vínculos de los dos sistemas son independientes.
+- El oficial tiene su propia página **Issues** (`/issues`, sin acceso desde la barra lateral ni la paleta: sus entradas abren la del fork), su `state/issueTrackers.ts` y sus tipos `IssueRef`, `IssueTrackerKind` e `IssueTrackerConnection`. Lo del fork se llama ahora **Tickets** (`/tickets`, `routes/_chat.tickets.tsx`), `state/forkIssueTrackers.ts` y `TrackerIssueRef`, `TrackerKind` y `TrackerConnection`. En `ws.ts`, el servicio del fork se enlaza como `forkIssueTrackers`, y `issueTrackers` es el oficial (`IssueTrackerConnections`). Las conexiones y los vínculos de los dos sistemas son independientes.
 - La regla oficial `t3code/no-untranslated-copy` exige traducir todo el texto de la interfaz. Los archivos del fork, solo en inglés, la desactivan con `/* oxlint-disable t3code/no-untranslated-copy -- Fork-only English UI; see CUSTOM_DEVELOPMENT.md. */` en la primera línea. En archivos oficiales, el texto del fork usa `msg()`, `gt` o `m()` como el resto.
 - El panel de detalles del hilo es ahora una lista de bloques movibles: los del fork (`issueTrackers` y `salesforce`) están en `THREAD_DETAILS_BLOCKS` de `threadDetailsItems.ts` y en el registro de bloques de `ThreadDetailsPanel.tsx`.
 
@@ -532,7 +532,7 @@ Limitaciones: la API de Slack solo se ha probado contra el mock (las llamadas si
 
 ### Página de tickets: empezar un hilo desde un ticket
 
-Qué hace: el icono del ticket «Tickets» en la parte inferior de la barra lateral (junto al «Issues» oficial) abre la página **Tickets** (`/tickets`), fuera de cualquier conversación. Sin ningún gestor conectado, la página lo explica y lleva a Ajustes → Issue trackers.
+Qué hace: el icono del ticket «Issues» en la parte inferior de la barra lateral (y «Open issues» en la paleta de comandos) abre la página de tickets (`/tickets`), fuera de cualquier conversación. Sin ningún gestor conectado, la página lo explica y lleva a Ajustes → Issue trackers.
 
 - **Pestañas Linear y Jira:** solo las de los gestores conectados (con uno solo, no hay pestañas). La pestaña queda en la URL (`?tracker=jira`).
 - **Lista:** sin texto muestra los **30 tickets actualizados más recientemente** del gestor, de cualquier persona y estado (Linear: `issues(orderBy: updatedAt)`; Jira: `updated >= -90d ORDER BY updated DESC`, porque Jira rechaza las JQL sin límite). Es `scope: "recent"` en `issueTrackers.search`; sin `scope`, la consulta vacía sigue dando tus abiertos, que es lo que usa el diálogo de vincular. El buscador busca mientras escribes, con la misma espera y la misma búsqueda que el diálogo de vincular (`useIssueSearch.ts`). Una URL o clave pegada encuentra ese ticket. Cada fila muestra clave, título, estado con su color, asignado, **proyecto** (Linear: el proyecto; Jira: el proyecto del ticket; clic lo abre), fecha de vencimiento y hace cuánto se actualizó. Clic en la clave abre el ticket en el gestor.
@@ -551,18 +551,19 @@ También cambia archivos del fork: `IssueTrackerLinkDialog.tsx` usa `useIssueSea
 
 | Toca (archivos oficiales)                                    | Qué añade                                                                                     |
 | ------------------------------------------------------------ | --------------------------------------------------------------------------------------------- |
-| `apps/web/src/components/sidebar/SidebarChrome.tsx`          | icono `TicketIcon` y el botón «Tickets»                                                       |
+| `apps/web/src/components/sidebar/SidebarChrome.tsx`          | el botón «Issues» con `TicketIcon` en lugar del oficial                                       |
+| `apps/web/src/components/CommandPalette.tsx`                 | «Open issues» abre `/tickets` y no depende de la capacidad oficial `issues`                   |
 | `apps/web/src/components/sidebar/mainAppLocation.ts`         | `/tickets` cuenta como página de utilidad («Back»)                                            |
 | `apps/web/src/components/pullRequest/PullRequestsColumn.tsx` | el botón de refrescar siempre en la cabecera (arriba a la derecha) y no en la fila de filtros |
 | `apps/web/src/routeTree.gen.ts`                              | generado por el plugin de TanStack Router                                                     |
 
-Probar: con los mocks de `mock-issue-trackers.mjs` (ver la sección de Linear y Jira), abre Tickets, pulsa «Start thread» en un ticket, elige proyecto, envía el borrador con `Replay (dev)` y vuelve a Tickets: la fila muestra «Go to thread». El campo opcional `project` de `TrackerIssue` (contratos) lo rellenan `linearApi.ts` (`project { name url }`) y `jiraApi.ts` (campo `project`, URL `<sitio>/browse/<clave del proyecto>`). Tests: `vp test run apps/web/src/components/issues/issuesPage.logic.test.ts`.
+Probar: con los mocks de `mock-issue-trackers.mjs` (ver la sección de Linear y Jira), abre Issues, pulsa «Start thread» en un ticket, elige proyecto, envía el borrador con `Replay (dev)` y vuelve a Issues: la fila muestra «Go to thread». El campo opcional `project` de `TrackerIssue` (contratos) lo rellenan `linearApi.ts` (`project { name url }`) y `jiraApi.ts` (campo `project`, URL `<sitio>/browse/<clave del proyecto>`). Tests: `vp test run apps/web/src/components/issues/issuesPage.logic.test.ts`.
 
 Limitaciones (fase 1): el prompt solo lleva clave, título y URL (ni descripción ni comentarios); no hay entrada en la paleta de comandos ni se recuerda el proyecto por equipo; no existe en la app móvil.
 
 ### Acceso directo a tareas programadas
 
-Qué hace: el icono del calendario con reloj en la parte inferior de la barra lateral (entre «Tickets» y «Usage») abre Ajustes → **Scheduled tasks** (`/settings/scheduled-tasks`) en un clic. Se muestra siempre, igual que la entrada de Ajustes; los permisos de crear tareas los sigue decidiendo esa página. En la paleta de comandos ya aparece «Scheduled tasks» (sale de la búsqueda de ajustes), así que no hay entrada nueva ni atajo de teclado.
+Qué hace: el icono del calendario con reloj en la parte inferior de la barra lateral (entre «Issues» y «Usage») abre Ajustes → **Scheduled tasks** (`/settings/scheduled-tasks`) en un clic. Se muestra siempre, igual que la entrada de Ajustes; los permisos de crear tareas los sigue decidiendo esa página. En la paleta de comandos ya aparece «Scheduled tasks» (sale de la búsqueda de ajustes), así que no hay entrada nueva ni atajo de teclado.
 
 | Toca (archivos oficiales)                           | Qué añade                                              |
 | --------------------------------------------------- | ------------------------------------------------------ |
