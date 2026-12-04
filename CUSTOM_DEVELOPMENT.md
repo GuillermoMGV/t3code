@@ -824,6 +824,27 @@ Qué hace: en cada hilo, abajo a la derecha (en el hueco entre el composer y el 
 | -------------------------------------- | --------------------------------------------------------------- |
 | `apps/web/src/components/ChatView.tsx` | import y `<ComposerCornerUsage … />` en el overlay del composer |
 
+### Copiar, publicar y acortar las citas del agente
+
+Qué hace: las citas de las respuestas del agente (líneas con `>`, la barra vertical a la izquierda) llevan un botón de copiar arriba a la derecha que copia la cita entera como texto plano: sin `>` ni negritas, con los párrafos separados por una línea en blanco y las listas con `- ` o `1. `. Debajo de las citas del último mensaje del agente aparecen **Publish** y **Shorter**, que envían al hilo «Publícalo tal cual.» y «Hazlo más breve.» como si los escribieras tú (`QUOTE_PUBLISH_MESSAGE` y `QUOTE_SHORTER_MESSAGE` en `chatQuote.logic.ts`).
+
+- Los botones solo salen cuando el agente no está trabajando y desaparecen en cuanto envías algo. Las citas de mensajes anteriores solo tienen copiar.
+- Las citas anidadas no llevan botones propios, y los avisos de GitHub (`> [!NOTE]`) se ven como antes.
+- El envío usa el mismo camino que los mensajes de las apps MCP (`onSendAppMessage`, cola de turnos). Fuera del hilo (vista de invitado, vista previa de markdown) solo aparece copiar.
+- Solo web y escritorio. Móvil no cambia.
+
+| Parte | Archivos nuevos                                                                                                                                                                                         |
+| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Web   | `apps/web/src/components/chat/ChatQuoteBlock.tsx` (cita con copiar y botones), `chatQuote.logic.ts` (+ `.test.ts`): texto plano de la cita, mensajes que envían los botones y último mensaje del agente |
+
+| Toca (archivos oficiales)                            | Qué añade                                                                                                                      |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `apps/web/src/components/ChatMarkdown.tsx`           | imports; `blockquote` sin aviso de GitHub pinta `<ChatQuoteBlock>`; `isIsland` devuelve `true` para todo `blockquote`          |
+| `apps/web/src/components/chat/MessagesTimeline.tsx`  | imports; `latestAssistantMessageId` en el estado de actividad; `<ChatQuoteMessageContext>` alrededor de `AssistantTimelineRow` |
+| `apps/web/src/components/chat/timelineRowContext.ts` | campo `latestAssistantMessageId` en `TimelineRowActivityState`                                                                 |
+
+Cómo probarlo: ningún escenario de `Replay (dev)` responde con una cita. Cambia temporalmente el texto del último `agent_message_chunk` de `apps/server/scripts/dev-replay/showcase_transcript.ndjson` por uno con `>` (escapando los saltos como `\n`), reinicia `vp run dev` (el agente guarda el guion en memoria), envía un mensaje con «Showcase» y restaura el archivo con `git checkout`.
+
 ## Entorno y arranque
 
 Usa PowerShell desde la raíz. Activa las versiones del `package.json` en cada terminal:

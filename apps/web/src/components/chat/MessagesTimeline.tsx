@@ -120,6 +120,8 @@ import {
   type WorkGroupViewState,
   type TimelineRow,
 } from "./timelineRowContext";
+import { latestAssistantMessageId } from "./chatQuote.logic";
+import { ChatQuoteMessageContext } from "./ChatQuoteBlock";
 import { TimelineRowTimestamp, ActivityShimmerOverlay } from "./TimelineRowParts";
 import {
   WorkGroupSection,
@@ -1148,6 +1150,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
     providerStartingLabel,
     providerStarting,
     latestRunId: latestRun?.runId ?? null,
+    latestAssistantMessageId: latestAssistantMessageId(rows),
     liveAnswerPreview:
       isWorking && toolCallVisibility === "zen" ? liveAnswerPreview(timelineEntries) : null,
   };
@@ -1729,7 +1732,9 @@ const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: Time
       {row.kind === "context-compaction" ? <ContextCompactionTimelineRow row={row} /> : null}
       {row.kind === "message" && row.message.role === "user" ? <UserMessageRow row={row} /> : null}
       {row.kind === "message" && row.message.role === "assistant" ? (
-        <AssistantTimelineRow row={row} />
+        <ChatQuoteMessageContext value={row.message.id}>
+          <AssistantTimelineRow row={row} />
+        </ChatQuoteMessageContext>
       ) : null}
       {row.kind === "assistant-meta" ? <AssistantMetaTimelineRow row={row} /> : null}
       {row.kind === "proposed-plan" ? <ProposedPlanTimelineRow row={row} /> : null}

@@ -245,6 +245,8 @@ import {
 import { reportMarkdownActionFailure } from "./chat/markdownActionFailure";
 import { salesforceRecordIdComponents } from "./chat/SalesforceRecordIdLink";
 import { SALESFORCE_RECORD_ID_TAG } from "./chat/salesforceRecordIds.logic";
+import { ChatQuoteBlock } from "./chat/ChatQuoteBlock";
+import { blockquotePlainText } from "./chat/chatQuote.logic";
 
 const isAssetNotFoundError = Schema.is(AssetWorkspaceAssetNotFoundError);
 
@@ -1236,12 +1238,16 @@ const CHAT_MARKDOWN_COMPONENTS = {
       </p>
     );
   },
-  blockquote: function MarkdownBlockquote({ node: _node, children, ...props }) {
+  blockquote: function MarkdownBlockquote({ node, children, ...props }) {
     const m = useMessages();
     const alertKind = String((props as Record<string, unknown>)["data-alert"] ?? "");
     const alert = GITHUB_ALERT_PRESENTATIONS[alertKind];
     if (!alert) {
-      return <blockquote {...props}>{children}</blockquote>;
+      return (
+        <ChatQuoteBlock {...props} copyText={blockquotePlainText(node)}>
+          {children}
+        </ChatQuoteBlock>
+      );
     }
     return (
       <div
@@ -2125,7 +2131,7 @@ function markdownIslandOptions(state: ChatMarkdownComponentState): MarkdownIslan
         case "table":
           return true;
         case "blockquote":
-          return GITHUB_ALERT_PRESENTATIONS[String(node.properties.dataAlert ?? "")] !== undefined;
+          return true;
         case "div":
           return artifactTemplateFromHastProperties(node.properties) !== null;
         case "input":

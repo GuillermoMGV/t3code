@@ -117,6 +117,8 @@ export interface TimelineRowActivityState {
   providerStartingLabel: string | null;
   providerStarting: NonNullable<ThreadRunSummary["providerStarting"]> | null;
   latestRunId: RunId | null;
+  /** Fork-only: the newest assistant message, whose quotes offer Publish and Shorter. */
+  latestAssistantMessageId: string | null;
   backgroundWorktreeSetup: WorktreeSetupSnapshot | null;
   liveAnswerPreview: string | null;
 }
