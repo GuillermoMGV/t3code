@@ -140,6 +140,7 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.issueTrackersSearch]: AuthOrchestrationReadScope,
   [WS_METHODS.issueTrackersGetFilterOptions]: AuthOrchestrationReadScope,
   [WS_METHODS.issueTrackersGetEditOptions]: AuthOrchestrationReadScope,
+  [WS_METHODS.issueTrackersGetMentionCandidates]: AuthOrchestrationReadScope,
   [WS_METHODS.issueTrackersGetConnections]: AuthOrchestrationReadScope,
   [WS_METHODS.issueTrackersGetThreadSummaries]: AuthOrchestrationReadScope,
   [WS_METHODS.issueTrackersGetIssues]: AuthOrchestrationReadScope,

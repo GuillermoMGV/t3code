@@ -231,6 +231,30 @@ Archivos del fork que cambian: `issueTracker.ts` (contrato: `TrackerIssueComment
 
 Probar: con los mocks (sección de Linear y Jira), vincula PRO-1234 a un hilo; el bocadillo dice «Show 3 comments · 3 status changes». Tests: `vp test run apps/server/src/issueTrackers/IssueTrackerService.test.ts apps/web/src/components/chat/issueComments.logic.test.ts apps/web/src/components/chat/issueTrackerRows.logic.test.ts`. Comprobado en dev contra los mocks (abrir el modal, cerrarlo pulsando fuera, «Check in thread» sin duplicar, y la línea de tiempo intercalada con los cambios de estado de Linear); Jira solo con tests y el mock, y ninguno contra los gestores reales.
 
+### Escribir comentarios con menciones en el ticket del hilo
+
+Qué hace: el modal de actividad del ticket (bocadillo de la fila del ticket en el panel del hilo) tiene arriba una caja pequeña **«Write a comment in Linear…» / «… in Jira…»**. Al pulsarla se expande en un área de texto; **Comment** o **Ctrl+Enter** lo publica en el gestor como tú, la caja se vacía y la lista se refresca con el comentario nuevo. **Cancel** descarta el borrador. Si el modal se cierra (Esc, clic fuera) con texto escrito, el borrador se conserva mientras la app esté abierta. El bocadillo aparece ahora en todo ticket vinculado, aunque no tenga actividad («Add a comment»).
+
+- **Menciones:** al escribir `@` y unas letras aparece debajo una lista de personas (espera 250 ms, `MENTION_SEARCH_DEBOUNCE_MS`). ↑/↓ mueve, Enter o Tab elige, Esc cierra solo la lista; también con el ratón. Se inserta `@Nombre Completo`; al publicar, cada `@Nombre` elegido que siga en el texto se convierte en una mención real que notifica a esa persona. Un `@algo` escrito a mano sin elegirlo de la lista queda como texto.
+- **A quién se puede mencionar:** en **Linear**, a los miembros activos del workspace (`users(filter: { active, name/displayName containsIgnoreCase })`, 20 como máximo). En **Jira**, a quien puede ver el ticket (`GET /rest/api/3/user/viewissue/search?issueKey=…&query=…`, sin apps ni cuentas desactivadas), para que la mención llegue a alguien que puede abrirlo.
+- **Cómo se publica:** Linear: se pide el id interno del ticket y la URL de perfil de cada mencionado (`issue(id) { id }` + `users(filter: { id: { in } }) { url }`), y `commentCreate` con el markdown, donde cada mención es la URL de perfil (la forma que la documentación de Linear indica para crear menciones por API). Jira: `POST /rest/api/3/issue/{clave}/comment` con un cuerpo ADF (párrafos por línea en blanco, `hardBreak` por salto de línea y nodos `mention` con el `accountId`). Si el gestor lo rechaza, un toast muestra su motivo.
+
+| Parte    | Archivos nuevos                                                                                                       |
+| -------- | --------------------------------------------------------------------------------------------------------------------- |
+| Servidor | `apps/server/src/issueTrackers/issueCommentPost.ts` (+ test) (personas mencionables, cuerpo con menciones y publicar) |
+| Web      | `apps/web/src/components/chat/IssueCommentForm.tsx` (caja y lista), `issueCommentForm.logic.ts` (+ test)              |
+
+Archivos del fork que cambian: `issueTracker.ts` (contrato: `IssueTrackerMentionCandidatesInput/Result`, `TrackerCommentMention` y la mutación `addComment`), `IssueTrackerService.ts` (`getMentionCandidates` y `addComment`), `jiraApi.ts` (exporta `expectNoContent`), `state/forkIssueTrackers.ts` (`mentionCandidates`), `IssueComments.tsx` (monta la caja; etiqueta «Add a comment» sin actividad), `ThreadDetailsIssueTrackerRows.tsx` (bocadillo siempre) y `mock-issue-trackers.mjs` (personas, `CommentTarget`/`CommentCreate` de Linear; `viewissue/search` y `POST …/comment` de Jira, en memoria).
+
+| Toca (archivos oficiales)                             | Qué añade                                                                |
+| ----------------------------------------------------- | ------------------------------------------------------------------------ |
+| `packages/contracts/src/rpc.ts`                       | `issueTrackersGetMentionCandidates`, su `Rpc.make` y registro            |
+| `apps/server/src/auth/RpcAuthorization.ts`            | permiso de lectura del método                                            |
+| `apps/server/src/observability/RpcInstrumentation.ts` | categoría del método                                                     |
+| `apps/server/src/ws.ts`                               | handler `getMentionCandidates` (publicar va por `mutate`, ya registrado) |
+
+Probar: con los mocks (sección de Linear y Jira), abre el bocadillo de PRO-1240 o de OPS-7, escribe `@gr` (Linear: Grace Hopper) o `@lo` (Jira: Ada Lovelace), elige y envía; el comentario aparece al momento (el mock de Linear muestra la URL de perfil como `@Nombre`). Tests: `vp test run apps/server/src/issueTrackers/issueCommentPost.test.ts apps/web/src/components/chat/issueCommentForm.logic.test.ts`. Comprobado en dev contra los mocks (Linear y Jira: búsqueda, teclado, ratón, Esc solo cierra la lista, Ctrl+Enter, refresco del modal y el cuerpo que llega a cada API). **No probado contra los gestores reales:** la forma de mención de Linear sigue su documentación (URL de perfil en markdown), pero no se ha confirmado en un workspace real que notifique; la de Jira sigue el formato ADF documentado. Limitaciones: sin editar ni borrar comentarios, sin adjuntos, sin vista previa del markdown; en Linear el texto ya publicado muestra las menciones como enlaces de perfil; no está en la app móvil.
+
 ### Campana de notificaciones de Linear, Jira y Slack
 
 Qué hace: con Linear, Jira o Slack conectado, aparece una **campana** en el pie de la barra lateral (junto a Ajustes, Pull requests y Uso). Un globo rojo con el número indica las notificaciones sin leer; no se anima. Al pulsarla se abre una lista, de la más nueva a la más antigua. Cada notificación indica el gestor (icono y nombre), quién lo hizo, el tipo (te asignaron, te quitaron, comentó, te mencionó, cambió el estado, ...), la clave y el título del ticket y, si es un comentario, su texto.

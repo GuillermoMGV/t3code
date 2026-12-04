@@ -308,15 +308,13 @@ function IssueTrackerRow({
             issue={issue}
             menu={menu(issue.key, issue.url)}
             comments={
-              row.commentCount + row.statusChangeCount > 0 ? (
-                <IssueCommentsToggle
-                  environmentId={environmentId}
-                  threadId={threadId}
-                  tracker={tracker}
-                  commentCount={row.commentCount}
-                  statusChangeCount={row.statusChangeCount}
-                />
-              ) : null
+              <IssueCommentsToggle
+                environmentId={environmentId}
+                threadId={threadId}
+                tracker={tracker}
+                commentCount={row.commentCount}
+                statusChangeCount={row.statusChangeCount}
+              />
             }
           />
 

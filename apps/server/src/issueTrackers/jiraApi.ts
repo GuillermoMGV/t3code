@@ -447,7 +447,8 @@ export const makeJiraApi = Effect.gen(function* () {
     yield* expectNoContent(response, `Jira did not change the assignee of ${key}.`);
   });
 
-  // request, readJson: used by the notifications bell (IssueTrackerNotifications.ts).
+  // request, readJson: used by the notifications bell (IssueTrackerNotifications.ts);
+  // expectNoContent: by comment posting (issueCommentPost.ts).
   return {
     myself,
     issue,
@@ -460,6 +461,7 @@ export const makeJiraApi = Effect.gen(function* () {
     assignIssue,
     request,
     readJson,
+    expectNoContent,
   };
 });
 

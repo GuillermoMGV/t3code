@@ -37,6 +37,7 @@ import {
   issueActivityTimeline,
   issueCommentPrompt,
 } from "./issueComments.logic";
+import { IssueCommentForm } from "./IssueCommentForm";
 import { IssueAssigneeBadge, IssueTrackerIcon } from "./IssueTrackerParts";
 import { collectThreadIssueReferences } from "./issueTrackerRows.logic";
 import { useCheckCommentInThread } from "../sidebar/useCheckCommentInThread";
@@ -56,7 +57,7 @@ const openCommentsAtom = Atom.make<OpenComments | null>(null).pipe(
   Atom.withLabel("issue-trackers:open-comments"),
 );
 
-/** The speech bubble in the panel's issue row; shown only when the issue has some activity. */
+/** The speech bubble in the panel's issue row; opens the activity and the comment box. */
 export function IssueCommentsToggle({
   environmentId,
   threadId,
@@ -73,7 +74,12 @@ export function IssueCommentsToggle({
   const [open, setOpen] = useAtom(openCommentsAtom);
   const threadKey = threadKeyOf(environmentId, threadId);
   const shown = open?.threadKey === threadKey && open.tracker === tracker;
-  const label = `${shown ? "Hide" : "Show"} ${issueActivityCountLabel(commentCount, statusChangeCount)}`;
+  const label =
+    commentCount + statusChangeCount === 0
+      ? shown
+        ? "Hide comments"
+        : "Add a comment"
+      : `${shown ? "Hide" : "Show"} ${issueActivityCountLabel(commentCount, statusChangeCount)}`;
   return (
     <Tooltip>
       <TooltipTrigger
@@ -169,6 +175,7 @@ function CommentsCard({
           <DialogDescription>{issue.title}</DialogDescription>
         </DialogHeader>
         <DialogPanel>
+          <IssueCommentForm environmentId={environmentId} issue={issue} onPosted={query.refresh} />
           {timeline.length === 0 ? (
             <p className="py-2 text-sm text-muted-foreground">
               {row?.comments === undefined

@@ -5,6 +5,8 @@ import {
   type IssueTrackerConnectionsResult,
   type IssueTrackerFilterOptionsResult,
   type IssueTrackerEditOptionsResult,
+  type IssueTrackerMentionCandidatesInput,
+  type IssueTrackerMentionCandidatesResult,
   type TrackerIssueRef,
   type TrackerKind,
   type IssueTrackerLinkSource,
@@ -38,6 +40,12 @@ import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as ServerConfig from "../config.ts";
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
 import { jiraIssueActivity, linearIssueActivity, NO_ACTIVITY } from "./issueComments.ts";
+import {
+  jiraMentionCandidates,
+  linearMentionCandidates,
+  postJiraComment,
+  postLinearComment,
+} from "./issueCommentPost.ts";
 import { issueThreadTitle, renameLinkedThread } from "./issueThreadTitle.ts";
 import { type JiraCredentials, makeJiraApi, normalizeJiraSiteUrl } from "./jiraApi.ts";
 import { makeLinearApi } from "./linearApi.ts";
@@ -156,6 +164,9 @@ export class IssueTrackerService extends Context.Service<
     readonly getEditOptions: (
       ref: TrackerIssueRef,
     ) => Effect.Effect<IssueTrackerEditOptionsResult, IssueTrackerError>;
+    readonly getMentionCandidates: (
+      input: IssueTrackerMentionCandidatesInput,
+    ) => Effect.Effect<IssueTrackerMentionCandidatesResult, IssueTrackerError>;
     readonly getConnections: Effect.Effect<IssueTrackerConnectionsResult, IssueTrackerError>;
     readonly getThreadSummaries: Effect.Effect<IssueTrackerSummariesResult, IssueTrackerError>;
     readonly getIssues: (
@@ -577,6 +588,33 @@ const make = Effect.gen(function* () {
     return yield* jira.editOptions(credentials.value, ref.key);
   });
 
+  const getMentionCandidates = Effect.fn("IssueTrackerService.getMentionCandidates")(function* (
+    input: IssueTrackerMentionCandidatesInput,
+  ) {
+    if (input.tracker === "linear") {
+      const apiKey = yield* readLinearKey;
+      if (Option.isNone(apiKey)) return yield* notConnected("linear");
+      return yield* linearMentionCandidates(linear, apiKey.value, input.query);
+    }
+    const credentials = yield* readJiraCredentials;
+    if (Option.isNone(credentials)) return yield* notConnected("jira");
+    return yield* jiraMentionCandidates(jira, credentials.value, input.key, input.query);
+  });
+
+  const addComment = Effect.fn("IssueTrackerService.addComment")(function* (
+    input: Extract<IssueTrackerMutation, { type: "addComment" }>,
+  ) {
+    if (input.tracker === "linear") {
+      const apiKey = yield* readLinearKey;
+      if (Option.isNone(apiKey)) return yield* notConnected("linear");
+      yield* postLinearComment(linear, apiKey.value, input.key, input.body, input.mentions);
+      return;
+    }
+    const credentials = yield* readJiraCredentials;
+    if (Option.isNone(credentials)) return yield* notConnected("jira");
+    yield* postJiraComment(jira, credentials.value, input.key, input.body, input.mentions);
+  });
+
   /** Applies the change, then reads the issue back so every cache shows the new value. */
   const updateIssue = Effect.fn("IssueTrackerService.updateIssue")(function* (
     input: Extract<IssueTrackerMutation, { type: "setIssueState" | "setIssueAssignee" }>,
@@ -722,6 +760,9 @@ const make = Effect.gen(function* () {
       case "unlink":
         yield* mutateThreadLink(input);
         return {};
+      case "addComment":
+        yield* addComment(input);
+        return {};
     }
   });
 
@@ -730,6 +771,7 @@ const make = Effect.gen(function* () {
     search,
     getFilterOptions,
     getEditOptions,
+    getMentionCandidates,
     getConnections,
     getThreadSummaries,
     getIssues,

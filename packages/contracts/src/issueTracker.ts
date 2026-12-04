@@ -174,6 +174,26 @@ export const IssueTrackerEditOptionsResult = Schema.Struct({
 });
 export type IssueTrackerEditOptionsResult = typeof IssueTrackerEditOptionsResult.Type;
 
+export const IssueTrackerMentionCandidatesInput = Schema.Struct({
+  tracker: TrackerKind,
+  key: IssueKey,
+  /** Words from the person's name; empty lists the first few people. */
+  query: Schema.String.check(Schema.isMaxLength(100)),
+});
+export type IssueTrackerMentionCandidatesInput = typeof IssueTrackerMentionCandidatesInput.Type;
+/** Linear: the workspace's active members. Jira: the users who can see the issue. */
+export const IssueTrackerMentionCandidatesResult = Schema.Struct({
+  users: Schema.Array(Schema.Struct({ id: Schema.String, ...TrackerIssueAssignee.fields })),
+});
+export type IssueTrackerMentionCandidatesResult = typeof IssueTrackerMentionCandidatesResult.Type;
+
+/** A person `@name` in a comment body refers to; id comes from the mention candidates. */
+export const TrackerCommentMention = Schema.Struct({
+  id: TrimmedNonEmptyString,
+  name: TrimmedNonEmptyString,
+});
+export type TrackerCommentMention = typeof TrackerCommentMention.Type;
+
 export const TrackerConnection = Schema.Struct({
   tracker: TrackerKind,
   connected: Schema.Boolean,
@@ -230,6 +250,14 @@ export const IssueTrackerMutation = Schema.Union([
     tracker: TrackerKind,
     key: IssueKey,
     assigneeId: Schema.NullOr(TrimmedNonEmptyString),
+  }),
+  /** Each `@name` of a listed mention in `body` becomes a real mention that notifies them. */
+  Schema.Struct({
+    type: Schema.Literal("addComment"),
+    tracker: TrackerKind,
+    key: IssueKey,
+    body: TrimmedNonEmptyString.check(Schema.isMaxLength(20_000)),
+    mentions: Schema.Array(TrackerCommentMention).check(Schema.isMaxLength(50)),
   }),
 ]);
 export type IssueTrackerMutation = typeof IssueTrackerMutation.Type;

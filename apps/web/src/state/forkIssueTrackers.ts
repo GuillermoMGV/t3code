@@ -79,6 +79,12 @@ export const issueTrackerEnvironment = {
     tag: WS_METHODS.issueTrackersGetEditOptions,
     staleTimeMs: 60_000,
   }),
+  /** People a ticket comment can mention; asked as the user types after `@`. */
+  mentionCandidates: createEnvironmentRpcQueryAtomFamily(connectionAtomRuntime, {
+    label: "issue-trackers:mention-candidates",
+    tag: WS_METHODS.issueTrackersGetMentionCandidates,
+    staleTimeMs: 5 * 60_000,
+  }),
   mutate: createEnvironmentRpcCommand(connectionAtomRuntime, {
     label: "issue-trackers:mutate",
     tag: WS_METHODS.issueTrackersMutate,

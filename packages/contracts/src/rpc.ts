@@ -435,6 +435,8 @@ import {
   IssueTrackerFilterOptionsResult,
   IssueTrackerEditOptionsInput,
   IssueTrackerEditOptionsResult,
+  IssueTrackerMentionCandidatesInput,
+  IssueTrackerMentionCandidatesResult,
   IssueTrackerMutation,
   IssueTrackerMutationResult,
   IssueTrackerSearchInput,
@@ -715,6 +717,7 @@ export const WS_METHODS = {
   issueTrackersSearch: "issueTrackers.search",
   issueTrackersGetFilterOptions: "issueTrackers.getFilterOptions",
   issueTrackersGetEditOptions: "issueTrackers.getEditOptions",
+  issueTrackersGetMentionCandidates: "issueTrackers.getMentionCandidates",
   issueTrackersGetConnections: "issueTrackers.getConnections",
   issueTrackersGetThreadSummaries: "issueTrackers.getThreadSummaries",
   issueTrackersGetIssues: "issueTrackers.getIssues",
@@ -1368,6 +1371,15 @@ const WsIssueTrackersGetEditOptionsRpc = Rpc.make(WS_METHODS.issueTrackersGetEdi
   success: IssueTrackerEditOptionsResult,
   error: Schema.Union([IssueTrackerError, EnvironmentAuthorizationError]),
 });
+
+const WsIssueTrackersGetMentionCandidatesRpc = Rpc.make(
+  WS_METHODS.issueTrackersGetMentionCandidates,
+  {
+    payload: IssueTrackerMentionCandidatesInput,
+    success: IssueTrackerMentionCandidatesResult,
+    error: Schema.Union([IssueTrackerError, EnvironmentAuthorizationError]),
+  },
+);
 
 const WsIssueTrackersGetConnectionsRpc = Rpc.make(WS_METHODS.issueTrackersGetConnections, {
   payload: IssueTrackerConnectionsInput,
@@ -2883,6 +2895,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsIssueTrackersSearchRpc,
   WsIssueTrackersGetFilterOptionsRpc,
   WsIssueTrackersGetEditOptionsRpc,
+  WsIssueTrackersGetMentionCandidatesRpc,
   WsIssueTrackersGetConnectionsRpc,
   WsIssueTrackersGetThreadSummariesRpc,
   WsIssueTrackersGetIssuesRpc,

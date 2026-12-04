@@ -98,6 +98,8 @@ const LINEAR_MEMBERS = [
   { id: "lu-grace", name: "Grace Hopper", avatarUrl: null, active: true },
   { id: "lu-guillermo", name: "Guillermo Miranda", avatarUrl: null, active: true },
 ];
+const linearProfileUrl = (member) =>
+  `https://linear.app/acme/profiles/${member.name.split(" ")[0].toLowerCase()}`;
 const JIRA_STATUSES = [
   { id: "11", name: "To Do", statusCategory: { key: "new", colorName: "blue-gray" } },
   { id: "21", name: "In Progress", statusCategory: { key: "indeterminate", colorName: "yellow" } },
@@ -297,6 +299,39 @@ NodeHttp.createServer(async (req, res) => {
     }
     return sendJson(res, 200, { data });
   }
+  if (query.includes("query MentionCandidates")) {
+    const term = String(variables.term).toLowerCase();
+    const nodes = LINEAR_MEMBERS.filter((member) => member.name.toLowerCase().includes(term));
+    return sendJson(res, 200, { data: { users: { nodes } } });
+  }
+  if (query.includes("query CommentTarget")) {
+    const issue = linearIssues.find((item) => item.identifier === variables.id);
+    if (!issue)
+      return sendJson(res, 200, { data: null, errors: [{ message: "Entity not found: Issue" }] });
+    const nodes = LINEAR_MEMBERS.filter((member) => variables.users.includes(member.id)).map(
+      (member) => ({ ...member, url: linearProfileUrl(member) }),
+    );
+    return sendJson(res, 200, {
+      data: { issue: { id: `uuid-${issue.identifier}` }, users: { nodes } },
+    });
+  }
+  if (query.includes("mutation CommentCreate")) {
+    const { issueId, body } = variables.input;
+    const identifier = String(issueId).replace(/^uuid-/, "");
+    // Real Linear shows a profile URL as a mention chip; the mock shows the name instead.
+    const shown = LINEAR_MEMBERS.reduce(
+      (text, member) => text.replaceAll(linearProfileUrl(member), `@${member.name}`),
+      body,
+    );
+    (LINEAR_COMMENTS[identifier] ??= []).unshift({
+      id: `lc-new-${Date.now()}`,
+      url: `https://linear.app/mock/issue/${identifier}#comment-new`,
+      body: shown,
+      createdAt: new Date().toISOString(),
+      user: { name: "Guillermo Miranda", avatarUrl: null },
+    });
+    return sendJson(res, 200, { data: { commentCreate: { success: true } } });
+  }
   if (query.includes("notifications(")) {
     return sendJson(res, 200, { data: { notifications: { nodes: linearNotifications } } });
   }
@@ -414,7 +449,31 @@ NodeHttp.createServer(async (req, res) => {
   if (url.pathname === "/rest/api/3/user/assignable/search") {
     return sendJson(res, 200, JIRA_USERS);
   }
+  if (url.pathname === "/rest/api/3/user/viewissue/search") {
+    const term = (url.searchParams.get("query") ?? "").toLowerCase();
+    const users = JIRA_USERS.filter((user) =>
+      user.displayName
+        .toLowerCase()
+        .split(" ")
+        .some((word) => word.startsWith(term)),
+    );
+    return sendJson(res, 200, users);
+  }
   const commentsMatch = /^\/rest\/api\/3\/issue\/([^/]+)\/comment$/.exec(url.pathname);
+  if (commentsMatch && req.method === "POST") {
+    const key = decodeURIComponent(commentsMatch[1]);
+    if (!jiraIssues.some((issue) => issue.key === key))
+      return sendJson(res, 404, { errorMessages: ["Issue does not exist"] });
+    const activity = (jiraActivity[key] ??= { comments: [], histories: [] });
+    const comment = {
+      id: String(7000 + activity.comments.length),
+      created: jiraTime(new Date().toISOString()),
+      author: { accountId: ME, displayName: "Guillermo Miranda" },
+      body: JSON.parse(raw).body,
+    };
+    activity.comments.push(comment);
+    return sendJson(res, 201, comment);
+  }
   if (commentsMatch) {
     const comments = jiraActivity[decodeURIComponent(commentsMatch[1])]?.comments ?? [];
     return sendJson(res, 200, {

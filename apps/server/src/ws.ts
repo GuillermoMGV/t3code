@@ -3045,6 +3045,8 @@ export const layerWsRpc = (
           forkIssueTrackers.getFilterOptions(input.tracker),
         [WS_METHODS.issueTrackersGetEditOptions]: (input) =>
           forkIssueTrackers.getEditOptions(input),
+        [WS_METHODS.issueTrackersGetMentionCandidates]: (input) =>
+          forkIssueTrackers.getMentionCandidates(input),
         [WS_METHODS.issueTrackersGetConnections]: (_input) => forkIssueTrackers.getConnections,
         [WS_METHODS.issueTrackersGetThreadSummaries]: (_input) =>
           forkIssueTrackers.getThreadSummaries,
