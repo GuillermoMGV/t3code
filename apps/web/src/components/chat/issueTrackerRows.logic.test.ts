@@ -64,7 +64,7 @@ describe("resolveIssueTrackerPanelView", () => {
               comments: [
                 {
                   id: "c1",
-                  author: null,
+                  author: { name: "Lara Applewhite", avatarUrl: null },
                   createdAt: "2026-11-18T10:00:00Z",
                   body: "Done",
                   url: null,
@@ -105,6 +105,7 @@ describe("resolveIssueTrackerPanelView", () => {
           issue,
           source: "manual",
           commentCount: 2,
+          lastCommentAuthor: "Lara Applewhite",
           statusChangeCount: 1,
         },
         { kind: "connectToSee", tracker: "jira", key: "OPS-2" },

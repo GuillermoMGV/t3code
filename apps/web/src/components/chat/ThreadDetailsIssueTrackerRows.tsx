@@ -307,6 +307,7 @@ function IssueTrackerRow({
             environmentId={environmentId}
             issue={issue}
             menu={menu(issue.key, issue.url)}
+            lastCommentAuthor={row.lastCommentAuthor}
             comments={
               <IssueCommentsToggle
                 environmentId={environmentId}
@@ -325,17 +326,19 @@ function IssueTrackerRow({
   }
 }
 
-/** Key, then state, then assignee, each on its own line: the panel is narrow. */
+/** Key, then state, assignee and last commenter, each on its own line: the panel is narrow. */
 function IssueFields({
   environmentId,
   issue: listed,
   menu,
   comments,
+  lastCommentAuthor,
 }: {
   environmentId: EnvironmentId;
   issue: TrackerIssue;
   menu: ReactNode;
   comments: ReactNode;
+  lastCommentAuthor: string | null;
 }) {
   const issue = useShownIssue(environmentId, listed);
   return (
@@ -365,6 +368,11 @@ function IssueFields({
       >
         <IssueAssigneeBadge assignee={issue.assignee} />
       </IssueFieldPicker>
+      {lastCommentAuthor === null ? null : (
+        <span className="flex h-5 min-w-0 items-center text-foreground/80">
+          <span className="truncate">Last comment by {lastCommentAuthor}</span>
+        </span>
+      )}
       <IssueDueDate issue={issue} className="h-5 text-foreground/80" />
     </div>
   );

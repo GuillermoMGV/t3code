@@ -42,6 +42,8 @@ export type IssueTrackerRowView =
       readonly issue: TrackerIssue;
       readonly source: IssueTrackerLinkSource;
       readonly commentCount: number;
+      /** Null without comments, or when the newest one has no author (integrations). */
+      readonly lastCommentAuthor: string | null;
       readonly statusChangeCount: number;
     };
 
@@ -78,6 +80,7 @@ export function resolveIssueTrackerPanelView(input: {
             issue: row.issue,
             source: link.source,
             commentCount: row.comments?.length ?? 0,
+            lastCommentAuthor: row.comments?.[0]?.author?.name ?? null,
             statusChangeCount: row.statusChanges?.length ?? 0,
           },
         ];
