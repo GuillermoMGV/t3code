@@ -11,7 +11,14 @@ import { resolveNewThreadModelSelection } from "@t3tools/shared/usageLimits";
 import type { ModelSelection, ScopedProjectRef } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { AsyncResult } from "effect/reactivity";
-import { BellIcon, CheckIcon, CopyIcon, ShuffleIcon, WrenchIcon } from "lucide-react";
+import {
+  BellIcon,
+  CheckIcon,
+  CopyIcon,
+  MessageSquareIcon,
+  ShuffleIcon,
+  WrenchIcon,
+} from "lucide-react";
 import { useContext, useRef, useState } from "react";
 import { RegistryContext } from "@effect/atom-react";
 
@@ -21,7 +28,7 @@ import { useNewThreadHandler } from "~/hooks/useHandleNewThread";
 import { usePullRequestLinking } from "~/hooks/usePullRequestLinking";
 import { newMessageId, newThreadId } from "~/lib/utils";
 import { resolveProjectDefaultProviderModelSelection } from "~/providerInstances";
-import { readProject, readThreadShells } from "~/state/entities";
+import { readProject, readThreadShells, useQuietThreadShells } from "~/state/entities";
 import { readEnvironment, readEnvironmentProviders } from "~/state/environments";
 import { gitEnvironment } from "~/state/git";
 import { issueTrackerEnvironment } from "~/state/forkIssueTrackers";
@@ -49,22 +56,25 @@ import type { EnvironmentPullRequestEntry } from "./pullRequestList.logic";
 import {
   addressReviewPrompt,
   canAddressReview,
+  issueThreadIds,
   pendingReviewers,
   pickReviewThread,
   reviewReminderMessage,
 } from "./pullRequestReviewActions.logic";
 
-// Fork-only "Address review" and "Remind reviewer" row actions; see CUSTOM_DEVELOPMENT.md.
+// Fork-only "Check in thread", "Address review" and "Remind reviewer" row actions; see CUSTOM_DEVELOPMENT.md.
 
 const SLACK_SETTINGS_PATH = "/settings/issue-trackers";
 
 /** The row's review shortcuts; renders nothing unless one applies. */
 export function PullRequestReviewActions({ entry }: { entry: EnvironmentPullRequestEntry }) {
+  const thread = usePullRequestThread(entry);
   const reviewers = pendingReviewers(entry);
   const addressable = canAddressReview(entry);
-  if (!addressable && reviewers.length === 0) return null;
+  if (thread === null && !addressable && reviewers.length === 0) return null;
   return (
     <div className="flex shrink-0 items-center gap-1 pr-2">
+      {thread !== null ? <CheckInThreadButton entry={entry} thread={thread} /> : null}
       {addressable ? <AddressReviewButton entry={entry} /> : null}
       {reviewers.length > 0 ? <RemindReviewerButton entry={entry} logins={reviewers} /> : null}
     </div>
@@ -140,18 +150,11 @@ function useAddressReview(entry: EnvironmentPullRequestEntry) {
       registry.get(issueTrackerEnvironment.threadSummaries({ environmentId, input: {} })),
       () => null,
     );
-    const issueThreadIds = new Set(
-      issue === undefined
-        ? []
-        : (summaries?.threads ?? []).flatMap((summary) =>
-            summary.issues.some(
-              (linked) => linked.tracker === issue.tracker && linked.key === issue.key,
-            )
-              ? [summary.threadId]
-              : [],
-          ),
+    const thread = pickReviewThread(
+      entry,
+      readThreadShells(),
+      issueThreadIds(issue, summaries?.threads),
     );
-    const thread = pickReviewThread(entry, readThreadShells(), issueThreadIds);
     if (thread === null) return false;
     const result = await startTurn({
       environmentId,
@@ -255,6 +258,49 @@ function useAddressReview(entry: EnvironmentPullRequestEntry) {
   return async () => {
     if (!(await sendToExisting())) await startNew();
   };
+}
+
+/** The thread already working on the pull request, by the same rules as "Address review". */
+function usePullRequestThread(entry: EnvironmentPullRequestEntry) {
+  const issue = usePullRequestIssue(entry);
+  const threads = useQuietThreadShells();
+  const summaries = useEnvironmentQuery(
+    issueTrackerEnvironment.threadSummaries({ environmentId: entry.environmentId, input: {} }),
+  );
+  return pickReviewThread(entry, threads, issueThreadIds(issue, summaries.data?.threads));
+}
+
+function CheckInThreadButton({
+  entry,
+  thread,
+}: {
+  entry: EnvironmentPullRequestEntry;
+  thread: { readonly id: Parameters<typeof scopeThreadRef>[1]; readonly title: string };
+}) {
+  const navigate = useNavigate();
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <Button
+            variant="outline"
+            size="xs"
+            aria-label={`Check #${entry.number} in thread ${thread.title}`}
+            onClick={() =>
+              void navigate({
+                to: "/$environmentId/$threadId",
+                params: buildThreadRouteParams(scopeThreadRef(entry.environmentId, thread.id)),
+              })
+            }
+          />
+        }
+      >
+        <MessageSquareIcon aria-hidden className="size-3" />
+        Check in thread
+      </TooltipTrigger>
+      <TooltipPopup>Open {thread.title}</TooltipPopup>
+    </Tooltip>
+  );
 }
 
 function AddressReviewButton({ entry }: { entry: EnvironmentPullRequestEntry }) {

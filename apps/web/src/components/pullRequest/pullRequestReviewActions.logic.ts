@@ -150,3 +150,23 @@ export function pickReviewThread<Thread extends ReviewThreadCandidate>(
   }
   return best?.thread ?? null;
 }
+
+/** Threads linked to the pull request's issue, from the issue tracker's thread summaries. */
+export function issueThreadIds(
+  issue: { readonly tracker: string; readonly key: string } | undefined,
+  summaries:
+    | ReadonlyArray<{
+        readonly threadId: string;
+        readonly issues: ReadonlyArray<{ readonly tracker: string; readonly key: string }>;
+      }>
+    | undefined,
+): ReadonlySet<string> {
+  if (issue === undefined || summaries === undefined) return new Set();
+  return new Set(
+    summaries.flatMap((summary) =>
+      summary.issues.some((linked) => linked.tracker === issue.tracker && linked.key === issue.key)
+        ? [summary.threadId]
+        : [],
+    ),
+  );
+}

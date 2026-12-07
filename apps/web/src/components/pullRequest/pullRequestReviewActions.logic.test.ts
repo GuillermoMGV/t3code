@@ -2,6 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   canAddressReview,
+  issueThreadIds,
   pendingReviewers,
   pickReviewThread,
   reviewReminderMessage,
@@ -129,5 +130,22 @@ describe("pickReviewThread", () => {
       pickReviewThread(target, [older, newer, archived, otherEnvironment], new Set())?.id,
     ).toBe("newer");
     expect(pickReviewThread(target, [archived, otherEnvironment], new Set())).toBeNull();
+  });
+});
+
+describe("issueThreadIds", () => {
+  const summaries = [
+    { threadId: "a", issues: [{ tracker: "linear", key: "PRO-1" }] },
+    { threadId: "b", issues: [{ tracker: "jira", key: "PRO-1" }] },
+    { threadId: "c", issues: [{ tracker: "linear", key: "PRO-2" }] },
+  ];
+
+  it("keeps only threads linked to the same tracker and key", () => {
+    expect([...issueThreadIds({ tracker: "linear", key: "PRO-1" }, summaries)]).toEqual(["a"]);
+  });
+
+  it("is empty without an issue or summaries", () => {
+    expect(issueThreadIds(undefined, summaries).size).toBe(0);
+    expect(issueThreadIds({ tracker: "linear", key: "PRO-1" }, undefined).size).toBe(0);
   });
 });
