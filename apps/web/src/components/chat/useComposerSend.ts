@@ -172,6 +172,7 @@ import type { useQueuedRunEdit } from "./useQueuedRunEdit";
 import type { useTimelineFollow } from "./useTimelineFollow";
 import type { useUsageLimitsPanel } from "./useUsageLimitsPanel";
 import type { useWorktreeSetup } from "./useWorktreeSetup";
+import { keepsThreadOpenAfterSend } from "./keepOpenAfterSend";
 
 const ENVIRONMENT_UNAVAILABLE_SEND_TOAST_TRAIL_SIZE = 3;
 
@@ -1970,7 +1971,12 @@ export function useComposerSend(input: ComposerSendInput) {
   const onSendWithRouting = async (...args: Parameters<typeof onSend>) => {
     args[0]?.preventDefault();
     // Fork: a plain send leaves the thread for a fresh composer; see CUSTOM_DEVELOPMENT.md.
-    if ((args[2] ?? "foreground") === "foreground" && !args[3]) args[2] = "background";
+    if (
+      (args[2] ?? "foreground") === "foreground" &&
+      !args[3] &&
+      !keepsThreadOpenAfterSend(isServerThread ? activeThread : undefined)
+    )
+      args[2] = "background";
     const workspaceDefault =
       draftId && !sendInFlightRef.current ? readPendingWorkspaceDefault(draftId) : null;
     if (workspaceDefault === null) return sendWithEnvironmentRefresh(...args);

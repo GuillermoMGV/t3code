@@ -781,15 +781,18 @@ Qué hace: al enviar un mensaje con Enter o con el botón, el hilo sigue trabaja
 - No cambian: el envío alternativo mientras el agente trabaja (cola/redirigir), las anotaciones enviadas desde la vista previa y las respuestas a preguntas o aprobaciones.
 - El clic en vacío solo cuenta si se pulsa y se suelta sobre el mismo punto vacío (soltar un arrastre no navega), sin teclas modificadoras ni texto seleccionado.
 - Para volver al hilo, ábrelo desde «Working». Móvil no cambia.
+- Excepción por hilo: el panel derecho del hilo tiene el interruptor «Keep open after send», apagado por defecto. Encendido, enviar en ese hilo te deja en él, como en la versión oficial. Se guarda en `localStorage` (`t3code:thread:keep-open-after-send`, lista de `entorno:hilo`), así que vale solo para ese navegador o esa app de escritorio. Se puede ocultar o mover desde «Choose what to show». No aparece en borradores: un hilo que aún no existe siempre vuelve al inicio.
 
-| Parte | Archivos nuevos                                           |
-| ----- | --------------------------------------------------------- |
-| Web   | `apps/web/src/components/sidebar/useSidebarBlankClick.ts` |
+| Parte | Archivos nuevos                                                                                                                                                                      |
+| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Web   | `apps/web/src/components/sidebar/useSidebarBlankClick.ts`, `apps/web/src/components/chat/keepOpenAfterSend.ts` (+ test), `apps/web/src/components/chat/ThreadDetailsKeepOpenRow.tsx` |
 
-| Toca (archivos oficiales)                         | Qué añade                                                               |
-| ------------------------------------------------- | ----------------------------------------------------------------------- |
-| `apps/web/src/components/chat/useComposerSend.ts` | en `onSendWithRouting`, convierte el envío `foreground` en `background` |
-| `apps/web/src/components/AppSidebarLayout.tsx`    | import, `useSidebarBlankClick()` y sus handlers en `<Sidebar>`          |
+| Toca (archivos oficiales)                             | Qué añade                                                                                                             |
+| ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `apps/web/src/components/chat/useComposerSend.ts`     | import y, en `onSendWithRouting`, convierte el envío `foreground` en `background` salvo si `keepsThreadOpenAfterSend` |
+| `apps/web/src/components/AppSidebarLayout.tsx`        | import, `useSidebarBlankClick()` y sus handlers en `<Sidebar>`                                                        |
+| `apps/web/src/components/chat/threadDetailsItems.ts`  | entrada `keepOpen` en `THREAD_DETAILS_ITEMS` y `THREAD_DETAILS_BLOCKS` (y en el orden esperado de su test)            |
+| `apps/web/src/components/chat/ThreadDetailsPanel.tsx` | import y bloque `keepOpen` con `<ThreadDetailsKeepOpenRow>` para hilos del servidor                                   |
 
 ### Varios autores en el filtro de pull requests
 

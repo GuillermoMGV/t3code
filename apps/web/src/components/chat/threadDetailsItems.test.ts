@@ -53,6 +53,9 @@ describe("thread details items", () => {
       "branch",
       "git",
       "repositories",
+      "issueTrackers",
+      "salesforce",
+      "keepOpen",
       "servers",
       "automations",
     ]);

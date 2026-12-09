@@ -47,6 +47,7 @@ import { filesystemEnvironment } from "../../state/filesystem";
 import { useEnvironmentQuery } from "../../state/query";
 import { ThreadDetailsThreadPrRows } from "./ThreadDetailsPrRows";
 import { ThreadDetailsIssueTrackerRows } from "./ThreadDetailsIssueTrackerRows";
+import { ThreadDetailsKeepOpenRow } from "./ThreadDetailsKeepOpenRow";
 import { ThreadDetailsSalesforceRow } from "./ThreadDetailsSalesforceRow";
 import { ThreadDetailsSection } from "./ThreadDetailsSection";
 import { cn } from "../../lib/utils";
@@ -315,6 +316,13 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
                 threadId={props.threadId}
                 cwd={props.gitCwd}
                 separated={false}
+              />
+            ) : null,
+          keepOpen:
+            visible.keepOpen && props.isServerThread && !props.draftId ? (
+              <ThreadDetailsKeepOpenRow
+                environmentId={props.environmentId}
+                threadId={props.threadId}
               />
             ) : null,
           servers:

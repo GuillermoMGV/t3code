@@ -332,6 +332,10 @@ NodeHttp.createServer(async (req, res) => {
     });
     return sendJson(res, 200, { data: { commentCreate: { success: true } } });
   }
+  if (query.includes("mutation ReactionCreate")) {
+    console.log(`mock Linear: ${variables.input.emoji} on comment ${variables.input.commentId}`);
+    return sendJson(res, 200, { data: { reactionCreate: { success: true } } });
+  }
   if (query.includes("notifications(")) {
     return sendJson(res, 200, { data: { notifications: { nodes: linearNotifications } } });
   }
@@ -445,6 +449,19 @@ NodeHttp.createServer(async (req, res) => {
     issue.fields.updated = jiraTime(new Date().toISOString());
     res.writeHead(204);
     return res.end();
+  }
+  // 👌 reactions: the internal endpoint Jira's UI uses. MOCK_JIRA_REACTIONS=off refuses them, to
+  // try the fallback comment.
+  if (url.pathname === "/_edge/tenant_info") return sendJson(res, 200, { cloudId: "mock-cloud" });
+  const issueIdMatch = /^\/rest\/api\/3\/issue\/([A-Z]+-\d+)$/.exec(url.pathname);
+  if (issueIdMatch && req.method === "GET") {
+    return sendJson(res, 200, { id: String(10000 + Number(issueIdMatch[1].split("-")[1])) });
+  }
+  if (url.pathname.startsWith("/rest/reactions/1.0/reactions/") && req.method === "PUT") {
+    console.log(`mock Jira: reaction ${decodeURIComponent(url.pathname)}`);
+    return process.env.MOCK_JIRA_REACTIONS === "off"
+      ? sendJson(res, 404, {})
+      : sendJson(res, 200, { emojiId: "1f44c", reacted: true });
   }
   if (url.pathname === "/rest/api/3/user/assignable/search") {
     return sendJson(res, 200, JIRA_USERS);

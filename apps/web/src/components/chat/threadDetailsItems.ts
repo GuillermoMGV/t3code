@@ -17,6 +17,7 @@ export const THREAD_DETAILS_ITEMS = [
   // Fork-only items; see CUSTOM_DEVELOPMENT.md.
   { id: "issueTrackers", label: msg("Linear and Jira issues"), defaultVisible: true },
   { id: "salesforce", label: msg("Salesforce org"), defaultVisible: true },
+  { id: "keepOpen", label: msg("Keep open after send"), defaultVisible: true },
   {
     id: "servers",
     label: msg({ context: "thread details item: running dev servers" })`Servers`,
@@ -92,6 +93,7 @@ export const THREAD_DETAILS_BLOCKS = [
   // Fork-only blocks; see CUSTOM_DEVELOPMENT.md.
   { id: "issueTrackers", group: null, label: msg("Linear and Jira issues") },
   { id: "salesforce", group: null, label: msg("Salesforce org") },
+  { id: "keepOpen", group: null, label: msg("Keep open after send") },
   {
     id: "servers",
     group: null,
