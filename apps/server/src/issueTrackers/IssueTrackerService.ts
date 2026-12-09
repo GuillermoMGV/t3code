@@ -46,6 +46,7 @@ import {
   postJiraComment,
   postLinearComment,
 } from "./issueCommentPost.ts";
+import { reactToJiraComment, reactToLinearComment } from "./issueCommentReaction.ts";
 import { issueThreadTitle, renameLinkedThread } from "./issueThreadTitle.ts";
 import { type JiraCredentials, makeJiraApi, normalizeJiraSiteUrl } from "./jiraApi.ts";
 import { makeLinearApi } from "./linearApi.ts";
@@ -615,6 +616,20 @@ const make = Effect.gen(function* () {
     yield* postJiraComment(jira, credentials.value, input.key, input.body, input.mentions);
   });
 
+  const reactToComment = Effect.fn("IssueTrackerService.reactToComment")(function* (
+    input: Extract<IssueTrackerMutation, { type: "reactToComment" }>,
+  ) {
+    if (input.tracker === "linear") {
+      const apiKey = yield* readLinearKey;
+      if (Option.isNone(apiKey)) return yield* notConnected("linear");
+      yield* reactToLinearComment(linear, apiKey.value, input.commentId);
+      return;
+    }
+    const credentials = yield* readJiraCredentials;
+    if (Option.isNone(credentials)) return yield* notConnected("jira");
+    yield* reactToJiraComment(jira, credentials.value, input.key, input.commentId);
+  });
+
   /** Applies the change, then reads the issue back so every cache shows the new value. */
   const updateIssue = Effect.fn("IssueTrackerService.updateIssue")(function* (
     input: Extract<IssueTrackerMutation, { type: "setIssueState" | "setIssueAssignee" }>,
@@ -762,6 +777,9 @@ const make = Effect.gen(function* () {
         return {};
       case "addComment":
         yield* addComment(input);
+        return {};
+      case "reactToComment":
+        yield* reactToComment(input);
         return {};
     }
   });

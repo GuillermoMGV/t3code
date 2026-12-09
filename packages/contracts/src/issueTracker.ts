@@ -259,6 +259,13 @@ export const IssueTrackerMutation = Schema.Union([
     body: TrimmedNonEmptyString.check(Schema.isMaxLength(20_000)),
     mentions: Schema.Array(TrackerCommentMention).check(Schema.isMaxLength(50)),
   }),
+  /** Adds a 👌 reaction to one of the issue's comments. */
+  Schema.Struct({
+    type: Schema.Literal("reactToComment"),
+    tracker: TrackerKind,
+    key: IssueKey,
+    commentId: TrimmedNonEmptyString,
+  }),
 ]);
 export type IssueTrackerMutation = typeof IssueTrackerMutation.Type;
 

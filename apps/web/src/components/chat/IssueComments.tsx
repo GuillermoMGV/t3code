@@ -12,6 +12,7 @@ import {
   type TrackerIssueStatusChange,
 } from "@t3tools/contracts";
 import { Atom } from "effect/reactivity";
+import type { ReactNode } from "react";
 import { ArrowRightIcon, EyeIcon, MessageSquareIcon, MessageSquareTextIcon } from "lucide-react";
 
 import type { ComposerHandleRef } from "~/composerHandleContext";
@@ -38,6 +39,7 @@ import {
   issueCommentPrompt,
 } from "./issueComments.logic";
 import { IssueCommentForm } from "./IssueCommentForm";
+import { IssueCommentReactButton } from "./IssueCommentReactButton";
 import { IssueAssigneeBadge, IssueTrackerIcon } from "./IssueTrackerParts";
 import { collectThreadIssueReferences } from "./issueTrackerRows.logic";
 import { useCheckCommentInThread } from "../sidebar/useCheckCommentInThread";
@@ -191,6 +193,14 @@ function CommentsCard({
                     comment={entry.comment}
                     trackerLabel={ISSUE_TRACKER_LABELS[tracker]}
                     threadRef={threadRef}
+                    reactButton={
+                      <IssueCommentReactButton
+                        environmentId={environmentId}
+                        issue={issue}
+                        commentId={entry.comment.id}
+                        onReacted={query.refresh}
+                      />
+                    }
                     onCheck={() => checkInThread(entry.comment)}
                   />
                 ) : (
@@ -213,11 +223,13 @@ function CommentItem({
   comment,
   trackerLabel,
   threadRef,
+  reactButton,
   onCheck,
 }: {
   comment: TrackerIssueComment;
   trackerLabel: string;
   threadRef: ScopedThreadRef;
+  reactButton: ReactNode;
   onCheck: () => void;
 }) {
   const now = new Date(`${useNowMinute()}:00Z`);
@@ -251,6 +263,7 @@ function CommentItem({
             <TooltipPopup side="top">Open in {trackerLabel}</TooltipPopup>
           </Tooltip>
         )}
+        {reactButton}
       </div>
       <ChatMarkdown text={comment.body} cwd={undefined} threadRef={threadRef} lineBreaks />
       <div className="flex justify-end">

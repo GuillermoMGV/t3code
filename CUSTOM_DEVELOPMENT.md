@@ -256,6 +256,22 @@ Archivos del fork que cambian: `issueTracker.ts` (contrato: `IssueTrackerMention
 
 Probar: con los mocks (sección de Linear y Jira), abre el bocadillo de PRO-1240 o de OPS-7, escribe `@gr` (Linear: Grace Hopper) o `@lo` (Jira: Ada Lovelace), elige y envía; el comentario aparece al momento (el mock de Linear muestra la URL de perfil como `@Nombre`). Tests: `vp test run apps/server/src/issueTrackers/issueCommentPost.test.ts apps/web/src/components/chat/issueCommentForm.logic.test.ts`. Comprobado en dev contra los mocks (Linear y Jira: búsqueda, teclado, ratón, Esc solo cierra la lista, Ctrl+Enter, refresco del modal y el cuerpo que llega a cada API). **No probado contra los gestores reales:** la forma de mención de Linear sigue su documentación (URL de perfil en markdown), pero no se ha confirmado en un workspace real que notifique; la de Jira sigue el formato ADF documentado. Limitaciones: sin editar ni borrar comentarios, sin adjuntos, sin vista previa del markdown; en Linear el texto ya publicado muestra las menciones como enlaces de perfil; no está en la app móvil.
 
+### Reaccionar con 👌 a un comentario del ticket
+
+Qué hace: en el modal de actividad del ticket, cada comentario tiene un botón **👌** junto al ojo («Open in …»). Un clic añade la reacción 👌 a ese comentario en el gestor, como tú; el botón queda marcado («Reacted with 👌») hasta cerrar el modal. Si falla, un toast muestra el motivo.
+
+- **Linear:** `reactionCreate(input: { commentId, emoji: "ok_hand" })`. Reaccionar dos veces devuelve la reacción existente.
+- **Jira:** Jira Cloud no tiene API pública de reacciones. Se usa el endpoint interno de su web: `GET /_edge/tenant_info` (cloudId), `GET /rest/api/3/issue/{clave}?fields=none` (id numérico) y `PUT /rest/reactions/1.0/reactions/{ARI}/1f44c` con ARI `ari:cloud:jira:{cloudId}:comment/{issueId}/{commentId}`. **Si Jira lo rechaza** (cualquier error), se publica en su lugar un comentario `👌`, y la lista se refresca para mostrarlo.
+
+| Parte    | Archivos nuevos                                                  |
+| -------- | ---------------------------------------------------------------- |
+| Servidor | `apps/server/src/issueTrackers/issueCommentReaction.ts` (+ test) |
+| Web      | `apps/web/src/components/chat/IssueCommentReactButton.tsx`       |
+
+Archivos del fork que cambian: `issueTracker.ts` (mutación `reactToComment`), `IssueTrackerService.ts` (`reactToComment`), `IssueComments.tsx` (monta el botón junto al ojo) y `mock-issue-trackers.mjs` (`ReactionCreate` de Linear; `tenant_info`, id del ticket y `PUT …/reactions` de Jira; `MOCK_JIRA_REACTIONS=off` lo rechaza para probar el comentario de respaldo). No toca archivos oficiales: va por `mutate`, ya registrado.
+
+Probar: con los mocks, abre el bocadillo de PRO-1240, publica un comentario y pulsa 👌; la consola del mock muestra `ok_hand on comment …`. Tests: `vp test run apps/server/src/issueTrackers/issueCommentReaction.test.ts`. Comprobado en dev contra el mock de Linear. **No probado contra los gestores reales**; el endpoint de Jira no está documentado y puede dejar de funcionar o rechazar tokens con scopes (entonces sale el comentario 👌). Limitaciones: no muestra las reacciones existentes ni permite quitarlas; reabrir el modal vuelve a habilitar el botón (en Jira con respaldo, otro clic publica otro comentario).
+
 ### Campana de notificaciones de Linear, Jira y Slack
 
 Qué hace: con Linear, Jira o Slack conectado, aparece una **campana** en el pie de la barra lateral (junto a Ajustes, Pull requests y Uso). Un globo rojo con el número indica las notificaciones sin leer; no se anima. Al pulsarla se abre una lista, de la más nueva a la más antigua. Cada notificación indica el gestor (icono y nombre), quién lo hizo, el tipo (te asignaron, te quitaron, comentó, te mencionó, cambió el estado, ...), la clave y el título del ticket y, si es un comentario, su texto.
