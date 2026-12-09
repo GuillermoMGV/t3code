@@ -18,6 +18,7 @@ interface IssueThreadCandidate {
   readonly id: string;
   readonly title: string;
   readonly branch: string | null;
+  readonly worktreePath: string | null;
   readonly updatedAt: string;
   readonly archivedAt: string | null;
 }
@@ -34,10 +35,9 @@ export function issueKeysIn(text: string): ReadonlyArray<string> {
 const mentionId = (key: string) => `key:${key.toUpperCase()}`;
 
 /**
- * The threads that belong to each issue: those linked to it (a manual link, or a detection the
- * server remembered) and those whose branch or title names its key. Links can outlive their
- * thread (a deleted thread, or a draft never sent), so only threads the client knows count, and
- * archived ones are left out. Reads only thread shells, never messages.
+ * Each issue's live, unarchived threads: linked ones, and those whose title or own worktree's
+ * branch names its key. A thread without a worktree reports the shared checkout's branch, so
+ * that branch is ignored. Only known threads count, since links outlive deleted threads.
  */
 export function threadsByIssue<Thread extends IssueThreadCandidate>(
   threadIssues: ReadonlyMap<string, ReadonlyArray<Pick<TrackerIssue, "tracker" | "key">>>,
@@ -53,7 +53,8 @@ export function threadsByIssue<Thread extends IssueThreadCandidate>(
     for (const issue of threadIssues.get(threadIssueKey(thread.environmentId, thread.id)) ?? []) {
       add(issueId(issue), thread);
     }
-    for (const key of issueKeysIn(`${thread.branch ?? ""} ${thread.title}`)) {
+    const ownBranch = thread.worktreePath === null ? "" : (thread.branch ?? "");
+    for (const key of issueKeysIn(`${ownBranch} ${thread.title}`)) {
       add(mentionId(key), thread);
     }
   }

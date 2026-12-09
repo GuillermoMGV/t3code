@@ -26,12 +26,14 @@ const thread = (
   id: string,
   updatedAt: string,
   archivedAt: string | null = null,
-  named: { title?: string; branch?: string | null } = {},
+  named: { title?: string; branch?: string | null; worktreePath?: string | null } = {},
 ) => ({
   environmentId: "env",
   id,
   title: named.title ?? "New thread",
   branch: named.branch ?? null,
+  worktreePath:
+    named.worktreePath === undefined ? (named.branch ? "/wt" : null) : named.worktreePath,
   updatedAt,
   archivedAt,
 });
@@ -69,6 +71,11 @@ describe("threadsByIssue", () => {
         thread("title", "2026-11-09T00:00:00.000Z", null, { title: "Fix pro-12: SSO" }),
         // A longer key is another issue.
         thread("other", "2026-11-10T00:00:00.000Z", null, { branch: "feat/PRO-123-export" }),
+        // Without its own worktree, the branch is the shared project checkout's.
+        thread("checkout", "2026-11-10T12:00:00.000Z", null, {
+          branch: "feat/PRO-12-login",
+          worktreePath: null,
+        }),
         thread("archived", "2026-11-11T00:00:00.000Z", "2026-11-12T00:00:00.000Z", {
           title: "PRO-12 again",
         }),
