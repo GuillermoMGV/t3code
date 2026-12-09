@@ -1001,3 +1001,33 @@ it.effect("does not restart a stream cancelled while native finalization is pend
     expect(native.reset).toHaveBeenCalledOnce();
   }).pipe(Effect.provide(layer)),
 );
+
+it.effect("applies the environment dictionary to recordings that carry none, such as mobile", () =>
+  Effect.gen(function* () {
+    const speech = yield* SpeechService.SpeechService;
+    const heard = "Despliega en Volvo Claim y en Acme Kiway Two.";
+    const expected = "Despliega en Volvex CLAIM y en Acmi QA2.";
+    native.transcribe.mockResolvedValueOnce({ text: heard });
+    expect(yield* speech.transcribe(pcm(), DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS)).toBe(expected);
+    native.finish.mockResolvedValueOnce(heard);
+    const stream = yield* speech.startStream(DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS);
+    expect(yield* stream.finish).toBe(expected);
+  }).pipe(
+    Effect.scoped,
+    Effect.provide(
+      SpeechService.layer.pipe(
+        Layer.provide(store),
+        Layer.provideMerge(
+          ServerSettings.layerTest({
+            speechModelId: "test-model",
+            speechProjectCustomWords: [
+              { term: "Volvex CLAIM", aliases: ["Volvo Claim"] },
+              { term: "Acmi QA2", aliases: ["Acme Kiway Two"] },
+            ],
+          }),
+        ),
+        Layer.provide(NodeServices.layer),
+      ),
+    ),
+  ),
+);

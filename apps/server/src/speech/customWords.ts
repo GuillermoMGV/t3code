@@ -1,9 +1,10 @@
 import type { SpeechCustomWords } from "@t3tools/contracts";
 
+import { makeSpeechDictionaryRewriter } from "./speechDictionary.ts";
+
 // These scripts are written without spaces, so a neighbor in one of them still ends a word.
 const UNSPACED_SCRIPTS = "\\p{scx=Han}\\p{scx=Hiragana}\\p{scx=Katakana}";
 const LETTER = `[[\\p{L}\\p{M}\\p{N}]--[${UNSPACED_SCRIPTS}]]`;
-const WORD_CHARACTER = `[[\\p{L}\\p{M}\\p{N}\\p{Pc}]--[${UNSPACED_SCRIPTS}]]`;
 const TOKEN = new RegExp(`${LETTER}(?:[^\\s${UNSPACED_SCRIPTS}]*${LETTER})?`, "gv");
 
 /** Fuzzy-matches preferred terms and rewrites aliases to their preferred spelling. */
@@ -170,29 +171,7 @@ export function makeSpeechTextCorrector(
   };
 
   const keys = customWordKeys(words);
-  const escapePattern = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-
-  const spellings = dictionary
-    .flatMap(({ term, aliases }) => [term, ...aliases].map((spelling) => ({ spelling, term })))
-    .sort((left, right) => right.spelling.length - left.spelling.length);
-  if (spellings.length === 0) return apply;
-  const lookup = new Map(
-    spellings.map(({ spelling, term }) => [spelling.toLocaleLowerCase(), term]),
-  );
-  const pattern = new RegExp(
-    `(?<!${WORD_CHARACTER})(?:${spellings.map(({ spelling }) => escapePattern(spelling)).join("|")})(?!${WORD_CHARACTER})`,
-    "giv",
-  );
-  return (text: string) => {
-    let output = "";
-    let cursor = 0;
-    for (const match of text.matchAll(pattern)) {
-      output += apply(text.slice(cursor, match.index));
-      output += lookup.get(match[0].toLocaleLowerCase()) ?? match[0];
-      cursor = match.index + match[0].length;
-    }
-    return output + apply(text.slice(cursor));
-  };
+  return makeSpeechDictionaryRewriter(dictionary, apply);
 }
 
 export function applySpeechAliases(text: string, words: SpeechCustomWords): string {

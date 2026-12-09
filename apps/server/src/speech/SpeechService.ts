@@ -28,6 +28,7 @@ import {
   normalizeSpeechCustomWords,
   speechRecognitionWords,
 } from "./customWords.ts";
+import { withEnvironmentDictionary } from "./speechDictionary.ts";
 import { removeSpeechFillerWords } from "./fillerWords.ts";
 import {
   DEFAULT_SPEECH_MODEL_ID,
@@ -628,7 +629,12 @@ const make = Effect.gen(function* () {
               catch: (cause) => speechError("model preparation", cause),
             });
             const vadPath = yield* silenceModelPath(loaded, options, false);
-            const dictionary = normalizeSpeechCustomWords(options.speechCustomWords);
+            const dictionary = normalizeSpeechCustomWords(
+              withEnvironmentDictionary(
+                options.speechCustomWords,
+                settings.speechProjectCustomWords,
+              ),
+            );
             const customWords = dictionary.map(({ term }) => term);
             const recognitionWords = speechRecognitionWords(options.speechHints, customWords);
             // The vocabulary capability guarantees plain transcription, not translation.
@@ -758,7 +764,9 @@ const make = Effect.gen(function* () {
     const settings = yield* readSettings(operation);
     const definition = selectedModel(settings);
     const language = effectiveSpeechLanguage(definition, options.speechLanguage);
-    const dictionary = normalizeSpeechCustomWords(options.speechCustomWords);
+    const dictionary = normalizeSpeechCustomWords(
+      withEnvironmentDictionary(options.speechCustomWords, settings.speechProjectCustomWords),
+    );
     const customWords = dictionary.map(({ term }) => term);
     const recognitionWords = speechRecognitionWords(options.speechHints, customWords);
     let correct = makeSpeechTextCorrector(customWords, dictionary);

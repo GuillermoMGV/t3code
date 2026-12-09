@@ -1060,6 +1060,31 @@ El instalador es de un clic y por usuario (no pide administrador). Instala en `%
 
 Si la app nueva falla con tus datos, cierra la app, renombra `~/.t3/userdata` y restaura la copia con el nombre `userdata`. Borra las copias antiguas cuando ya no las necesites.
 
+### Diccionario de voz determinista y también desde el móvil
+
+Qué hace: las sustituciones del diccionario de voz (Ajustes → Voice) se aplican en el servidor a **todas** las transcripciones, aunque el cliente no envíe diccionario, y sin depender de que el modelo reconozca bien la palabra.
+
+- **Móvil:** la app móvil (también la de la tienda, oficial) transcribe en el entorno con `DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS`, es decir, sin diccionario. Era la causa de que «Belfast Claim» o «Property Kiway Two» llegaran sin corregir. Ahora el servidor añade siempre el diccionario del entorno (`speechProjectCustomWords` de nivel entorno) a lo que mande el cliente; lo del cliente (personal + proyecto) gana si hay duplicados y el total sigue limitado a 100 términos. Vale para el modelo local (con y sin streaming), la nube (OpenAI, xAI, OpenRouter) y Transcript Cleanup. El dictado **en el propio móvil** (sin entorno) y Apple Speech en Mac siguen sin diccionario: no pasan por el servidor.
+- **Coincidencia de alias:** el término y cada alias se buscan sin distinguir mayúsculas ni tildes («Propertí» = «Properti»), con cualquier cantidad de espacios, guion o coma entre palabras («Property, QA two», «Acme–QA–Two») y con o sin separación entre letras y números («QA 2», «QA-2» = «QA2»). Gana el alias más largo y siempre se escribe el término tal cual está en el diccionario. Un punto o un salto de línea entre palabras corta la coincidencia (son frases distintas). Los números dichos en otro idioma («QA dos») solo se corrigen si están como alias.
+- **Transcript Cleanup:** el resultado del modelo de limpieza vuelve a pasar por los alias, así que si el LLM reescribe «Properti QA2» como «Property QA 2» se restaura.
+
+| Archivo nuevo                                     | Qué contiene                                                         |
+| ------------------------------------------------- | -------------------------------------------------------------------- |
+| `apps/server/src/speech/speechDictionary.ts`      | `makeSpeechDictionaryRewriter` (alias) y `withEnvironmentDictionary` |
+| `apps/server/src/speech/speechDictionary.test.ts` | tests con un diccionario de la misma forma que el real (ficticio)    |
+
+| Toca (archivos oficiales)                       | Qué añade                                                                                |
+| ----------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `apps/server/src/speech/customWords.ts`         | el bloque de alias de `makeSpeechTextCorrector` delega en `makeSpeechDictionaryRewriter` |
+| `apps/server/src/speech/SpeechService.ts`       | `withEnvironmentDictionary` en `transcribe` y `openStream`                               |
+| `apps/server/src/speech/CloudSpeech.ts`         | `withEnvironmentDictionary` al empezar `transcribe` (parámetro `requested`)              |
+| `apps/server/src/speech/postProcessing.ts`      | `withEnvironmentDictionary` antes de `applySpeechAliases`                                |
+| `apps/server/src/speech/SpeechService.test.ts`  | test de una grabación sin diccionario (como el móvil)                                    |
+| `apps/server/src/speech/postProcessing.test.ts` | test de que la limpieza conserva las grafías del diccionario                             |
+| `docs/user/voice-input.md`                      | frase sobre el móvil y la coincidencia de alias                                          |
+
+Probar: `vp test run src/speech/` desde `apps/server`. Con el modelo real: dicta desde el móvil con la voz apuntando al ordenador un alias del diccionario del entorno; llega ya corregido.
+
 ## Problemas conocidos y limitaciones
 
 - `vp run dev` muestra la URL de emparejamiento solo en una terminal interactiva; con la salida redirigida usa el comando `pair` de la sección de arranque.

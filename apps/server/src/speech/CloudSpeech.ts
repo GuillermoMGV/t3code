@@ -24,6 +24,7 @@ import { FetchHttpClient, HttpClient, HttpClientRequest, HttpClientResponse } fr
 import * as ServerSettings from "../serverSettings.ts";
 import { requireSettingsSecret } from "../secrets/settingsSecretValue.ts";
 import { applySpeechAliases, speechRecognitionWords } from "./customWords.ts";
+import { withEnvironmentDictionary } from "./speechDictionary.ts";
 import { removeSpeechFillerWords } from "./fillerWords.ts";
 import { decodeSpeechPcm, SpeechInvalidAudioError } from "./SpeechService.ts";
 
@@ -185,9 +186,16 @@ export const layer = Layer.effect(
       function* (
         provider: CloudSpeechProvider,
         pcm: Uint8Array,
-        options: SpeechTranscriptionOptions,
+        requested: SpeechTranscriptionOptions,
         model?: string,
       ) {
+        const options = {
+          ...requested,
+          speechCustomWords: withEnvironmentDictionary(
+            requested.speechCustomWords,
+            (yield* settings.getSettings).speechProjectCustomWords,
+          ),
+        };
         const source = (yield* credentials)[provider];
         if (!source) return yield* new CloudSpeechError({ provider, reason: "missing-key" });
         if (provider === "openrouter" && (!model || !isModelId(model)))

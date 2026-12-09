@@ -79,3 +79,43 @@ it.effect("cleanup pinned to a provider that cannot generate text uses the text 
     );
   }),
 );
+
+it.effect("cleanup output keeps the environment's dictionary spellings", () =>
+  Effect.gen(function* () {
+    const layer = SpeechPostProcessing.layer.pipe(
+      Layer.provide(
+        Layer.succeed(TextGeneration.TextGeneration, {
+          generateTranscriptionPostProcessing: () =>
+            Effect.succeed({ transcription: "Deploy to Acme QA 2 and Volvex claim." }),
+        } as unknown as TextGeneration.TextGeneration["Service"]),
+      ),
+      Layer.provide(
+        Layer.succeed(ProviderRegistry.ProviderRegistry, {
+          getProviders: Effect.succeed([]),
+        } as unknown as ProviderRegistry.ProviderRegistry["Service"]),
+      ),
+      Layer.provide(
+        ServerSettings.layerTest({
+          textGenerationModelSelection: textGenerationSelection,
+          speechProjectCustomWords: [
+            { term: "Volvex CLAIM", aliases: ["Volvo Claim"] },
+            { term: "Acmi QA2", aliases: ["Acme QA2"] },
+          ],
+        }),
+      ),
+      Layer.provide(NodeServices.layer),
+    );
+    const result = yield* Effect.gen(function* () {
+      const postProcessing = yield* SpeechPostProcessing.SpeechPostProcessing;
+      return yield* postProcessing.process({
+        options: {
+          speechCustomWords: [],
+          speechPostProcessingPrompt: { mode: "default", customInstructions: "" },
+        },
+        transcript: "deploy to Acmi QA2 and Volvex CLAIM",
+        draft: { text: "", selection: { start: 0, end: 0 } },
+      });
+    }).pipe(Effect.provide(layer));
+    assert.strictEqual(result.text, "Deploy to Acmi QA2 and Volvex CLAIM.");
+  }),
+);
