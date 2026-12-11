@@ -11,7 +11,7 @@ import {
   summaryKey,
 } from "./IssueTrackerService.ts";
 import { jqlString, makeJiraApi, normalizeJiraSiteUrl } from "./jiraApi.ts";
-import { makeLinearApi } from "./linearApi.ts";
+import { linearIssueBatches, makeLinearApi } from "./linearApi.ts";
 
 const key = (value: string) => value as IssueKey;
 const threadId = "thread-1" as never;
@@ -317,6 +317,63 @@ describe("makeLinearApi", () => {
     }),
   );
 
+  it.effect("fails instead of reading other errors as no issue", () =>
+    Effect.gen(function* () {
+      const { http } = httpAnswering(() => ({
+        status: 200,
+        body: { data: null, errors: [{ message: "Query too complex" }] },
+      }));
+      const api = yield* makeLinearApi.pipe(Effect.provideService(HttpClient.HttpClient, http));
+      const error = yield* api.issue("lin_api_key", key("PRO-1")).pipe(Effect.flip);
+      expect(error.reason).toBe("invalidResponse");
+    }),
+  );
+
+  it.effect.each([
+    ["an HTTP 429", 429, { errors: [{ message: "Rate limit exceeded" }] }],
+    [
+      "a RATELIMITED error",
+      400,
+      { errors: [{ message: "Too many requests", extensions: { code: "RATELIMITED" } }] },
+    ],
+  ] as const)("reports %s as a rate limit", ([_name, status, body]) =>
+    Effect.gen(function* () {
+      const { http } = httpAnswering(() => ({ status, body }));
+      const api = yield* makeLinearApi.pipe(Effect.provideService(HttpClient.HttpClient, http));
+      const error = yield* api.issue("lin_api_key", key("PRO-1")).pipe(Effect.flip);
+      expect(error.reason).toBe("network");
+      expect(error.detail).toContain("rate limiting");
+    }),
+  );
+
+  it("batches keys by team, a hundred numbers per request", () => {
+    const many = Array.from({ length: 101 }, (_, index) => key(`PRO-${index + 1}`));
+    expect(
+      linearIssueBatches([...many, key("PRO-1"), key("ENG-7")]).map((batch) => [
+        batch.team,
+        batch.numbers.length,
+      ]),
+    ).toEqual([
+      ["PRO", 100],
+      ["PRO", 1],
+      ["ENG", 1],
+    ]);
+  });
+
+  it.effect("reads many issues with one request per team", () =>
+    Effect.gen(function* () {
+      const { requests, http } = httpAnswering(() => ({
+        status: 200,
+        body: { data: { issues: { nodes: [LINEAR_NODE] } } },
+      }));
+      const api = yield* makeLinearApi.pipe(Effect.provideService(HttpClient.HttpClient, http));
+      const found = yield* api.issuesByKey("lin_api_key", [key("PRO-1"), key("PRO-404")]);
+      expect([...found.keys()]).toEqual(["PRO-1"]);
+      expect(requests).toHaveLength(1);
+      expect(requests[0]!.body).toContain(`"variables":{"team":"PRO","numbers":[1,404]}`);
+    }),
+  );
+
   it.effect("reports an authentication error as an unauthorized key", () =>
     Effect.gen(function* () {
       const { http } = httpAnswering(() => ({
@@ -592,6 +649,32 @@ describe("issue activity", () => {
           to: { name: "Todo", color: "#e2e2e2" },
         },
       ]);
+    }),
+  );
+
+  it.effect("fails when Linear refuses, instead of showing no comments", () =>
+    Effect.gen(function* () {
+      const { http } = httpAnswering(() => ({
+        status: 429,
+        body: { errors: [{ message: "Rate limit exceeded" }] },
+      }));
+      const api = yield* makeLinearApi.pipe(Effect.provideService(HttpClient.HttpClient, http));
+      const error = yield* linearIssueActivity(api, "lin_api_key", key("PRO-1")).pipe(Effect.flip);
+      expect(error.reason).toBe("network");
+    }),
+  );
+
+  it.effect("reads an unknown Linear issue as no activity", () =>
+    Effect.gen(function* () {
+      const { http } = httpAnswering(() => ({
+        status: 200,
+        body: { data: null, errors: [{ message: "Entity not found: Issue" }] },
+      }));
+      const api = yield* makeLinearApi.pipe(Effect.provideService(HttpClient.HttpClient, http));
+      expect(yield* linearIssueActivity(api, "lin_api_key", key("PRO-404"))).toEqual({
+        comments: [],
+        statusChanges: [],
+      });
     }),
   );
 

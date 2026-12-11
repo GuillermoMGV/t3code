@@ -195,7 +195,10 @@ export const linearIssueActivity = Effect.fn("IssueComments.linear")(function* (
     }`,
     { id: key },
   );
-  if (result._tag === "errors") return NO_ACTIVITY;
+  if (result._tag === "errors") {
+    if (result.notFound) return NO_ACTIVITY;
+    return yield* invalidResponse("linear")(result.message);
+  }
   const data = yield* decodeLinearActivity(result.data).pipe(
     Effect.mapError(invalidResponse("linear")),
   );

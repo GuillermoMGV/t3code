@@ -20,7 +20,7 @@ const threadSummaries = createEnvironmentRpcQueryAtomFamily(connectionAtomRuntim
   label: "issue-trackers:thread-summaries",
   tag: WS_METHODS.issueTrackersGetThreadSummaries,
   staleTimeMs: 30_000,
-  // The server caches each issue for a minute, so this costs one read per issue at most.
+  // The server caches each issue for a minute and reads Linear in one request per team.
   refreshIntervalMs: 60_000,
 });
 

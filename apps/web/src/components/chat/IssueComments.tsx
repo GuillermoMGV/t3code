@@ -171,7 +171,9 @@ function CommentsCard({
           <div className="flex items-center gap-2">
             <IssueTrackerIcon tracker={tracker} className="size-4 shrink-0 text-muted-foreground" />
             <DialogTitle>
-              {issue.key} · {issueActivityCountLabel(comments.length, statusChanges.length)}
+              {row?.comments === undefined
+                ? issue.key
+                : `${issue.key} · ${issueActivityCountLabel(comments.length, statusChanges.length)}`}
             </DialogTitle>
           </div>
           <DialogDescription>{issue.title}</DialogDescription>

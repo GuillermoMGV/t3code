@@ -289,6 +289,12 @@ NodeHttp.createServer(async (req, res) => {
   }
   const { query, variables } = JSON.parse(raw || "{}");
   console.log("linear", query.split("{")[0].trim(), JSON.stringify(variables));
+  // MOCK_LINEAR_RATE_LIMITED=1 answers like Linear once the key's hourly requests run out.
+  if (process.env.MOCK_LINEAR_RATE_LIMITED === "1") {
+    return sendJson(res, 429, {
+      errors: [{ message: "Rate limit exceeded", extensions: { code: "RATELIMITED" } }],
+    });
+  }
   if (query.includes("notificationUpdate")) {
     const data = {};
     for (const [name, value] of Object.entries(variables)) {
@@ -374,6 +380,11 @@ NodeHttp.createServer(async (req, res) => {
     return sendJson(res, 200, {
       data: { issue: { comments: { nodes: comments }, history: { nodes: history } } },
     });
+  }
+  if (query.includes("query IssuesByKey")) {
+    const keys = variables.numbers.map((number) => `${variables.team}-${number}`);
+    const nodes = linearIssues.filter((issue) => keys.includes(issue.identifier));
+    return sendJson(res, 200, { data: { issues: { nodes } } });
   }
   if (query.includes("issue(id")) {
     // MOCK_LINEAR_ANY_KEY=1 answers every `PRO-` key, to test pull request badges on real lists.

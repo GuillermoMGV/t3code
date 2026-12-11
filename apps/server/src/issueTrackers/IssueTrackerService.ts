@@ -57,6 +57,8 @@ const JIRA_SECRET = "jira-credentials";
 const LINKS_FILE = "issue-tracker-links.json";
 const ISSUE_CACHE_MS = 60_000;
 const MISSING_KEY_CACHE_MS = 30 * 60_000;
+/** After a failed refresh (a rate limit, say) the thread list keeps its last badges this long. */
+const SUMMARY_RETRY_MS = 5 * 60_000;
 /** Written by the first, Linear-only version of this feature. */
 const LEGACY_LINEAR_LINKS_FILE = "linear-links.json";
 
@@ -326,6 +328,48 @@ const make = Effect.gen(function* () {
       ),
     );
 
+  const summaryRetryAt: Record<TrackerKind, number> = { linear: 0, jira: 0 };
+  /** Null for a key the tracker does not know; Linear answers a whole team in one request. */
+  const fetchSummaryIssues = (
+    tracker: TrackerKind,
+    keys: ReadonlyArray<IssueKey>,
+  ): Effect.Effect<Map<IssueKey, TrackerIssue | null>, IssueTrackerError> =>
+    tracker === "linear"
+      ? readLinearKey.pipe(
+          Effect.flatMap(
+            Option.match({
+              onNone: () => Effect.succeed(new Map<IssueKey, TrackerIssue | null>()),
+              onSome: (apiKey) =>
+                linear.issuesByKey(apiKey, keys).pipe(
+                  Effect.flatMap((found) =>
+                    // An issue moved to another team is listed under its new key; the old one still resolves.
+                    Effect.forEach(
+                      keys.filter((key) => !found.has(key)),
+                      (key) =>
+                        linear
+                          .issue(apiKey, key)
+                          .pipe(Effect.map((issue) => [key, issue] as const)),
+                      { concurrency: 4 },
+                    ).pipe(
+                      Effect.map(
+                        (resolved) =>
+                          new Map<IssueKey, TrackerIssue | null>([...found, ...resolved]),
+                      ),
+                    ),
+                  ),
+                ),
+            }),
+          ),
+        )
+      : Effect.forEach(
+          keys,
+          (key) =>
+            fetchIssue(tracker, key).pipe(
+              Effect.map((issue) => [key, Option.getOrNull(issue)] as const),
+            ),
+          { concurrency: 4 },
+        ).pipe(Effect.map((entries) => new Map(entries)));
+
   const fetchTitle = Effect.fn("IssueTrackerService.fetchTitle")(function* (
     tracker: TrackerKind,
     key: IssueKey,
@@ -389,7 +433,16 @@ const make = Effect.gen(function* () {
             return { tracker, connected, link, issue: null, error: null };
           }
           const [issue, activity] = yield* Effect.all(
-            [fetchAndCache(tracker, link.key), fetchActivity(tracker, link.key)],
+            [
+              fetchAndCache(tracker, link.key).pipe(
+                // A rate limit should not hide an issue this server has already read.
+                Effect.catch((error) => {
+                  const cached = issueCache.get(`${tracker}:${link.key}`)?.issue;
+                  return cached ? Effect.succeedSome(cached) : Effect.fail(error);
+                }),
+              ),
+              fetchActivity(tracker, link.key),
+            ],
             { concurrency: 2 },
           );
           const row = { tracker, connected, link, issue: Option.getOrNull(issue), error: null };
@@ -451,26 +504,51 @@ const make = Effect.gen(function* () {
       }),
     );
     const now = yield* Clock.currentTimeMillis;
-    const uniqueIssues = [...new Map(wanted.map((item) => [`${item.tracker}:${item.key}`, item]))];
-    const fetched = yield* Effect.forEach(
-      uniqueIssues,
-      ([id, { tracker, key }]) => {
-        const cached = issueCache.get(id);
-        if (cached !== undefined && now - cached.at < ISSUE_CACHE_MS) {
-          return Effect.succeed([id, cached.issue] as const);
-        }
-        return fetchAndCache(tracker, key).pipe(
-          Effect.map((issue) => [id, Option.getOrNull(issue)] as const),
-          // A tracker that fails leaves its badges out; the list must still load.
-          Effect.orElseSucceed(() => [id, null] as const),
+    const isFresh = (cached: { readonly issue: TrackerIssue | null; readonly at: number }) =>
+      now - cached.at < (cached.issue === null ? MISSING_KEY_CACHE_MS : ISSUE_CACHE_MS);
+    yield* Effect.forEach(
+      TRACKERS,
+      (tracker) => {
+        const stale = [
+          ...new Set(
+            wanted.flatMap((item) => {
+              const cached = issueCache.get(`${tracker}:${item.key}`);
+              return item.tracker === tracker && (cached === undefined || !isFresh(cached))
+                ? [item.key]
+                : [];
+            }),
+          ),
+        ];
+        if (stale.length === 0 || now < summaryRetryAt[tracker]) return Effect.void;
+        return fetchSummaryIssues(tracker, stale).pipe(
+          Effect.tap((found) =>
+            Effect.sync(() => {
+              for (const key of stale) {
+                issueCache.set(`${tracker}:${key}`, { issue: found.get(key) ?? null, at: now });
+              }
+            }),
+          ),
+          // The list must still load: it keeps the badges it had and retries later.
+          Effect.tapError((error) =>
+            Effect.sync(() => {
+              summaryRetryAt[tracker] = now + SUMMARY_RETRY_MS;
+            }).pipe(
+              Effect.andThen(
+                Effect.logWarning("Could not refresh thread issue badges", {
+                  tracker,
+                  reason: error.reason,
+                }),
+              ),
+            ),
+          ),
+          Effect.ignore,
         );
       },
-      { concurrency: 4 },
+      { concurrency: "unbounded", discard: true },
     );
-    const issueById = new Map(fetched);
     const byThread = new Map<string, TrackerIssue[]>();
     for (const { threadId, tracker, key } of wanted) {
-      const issue = issueById.get(`${tracker}:${key}`) ?? null;
+      const issue = issueCache.get(`${tracker}:${key}`)?.issue ?? null;
       if (issue === null) continue;
       byThread.set(threadId, [...(byThread.get(threadId) ?? []), issue]);
     }
@@ -767,6 +845,8 @@ const make = Effect.gen(function* () {
       case "refreshIssues":
         issueCache.clear();
         keyCache.clear();
+        summaryRetryAt.linear = 0;
+        summaryRetryAt.jira = 0;
         return {};
       case "setIssueState":
       case "setIssueAssignee":

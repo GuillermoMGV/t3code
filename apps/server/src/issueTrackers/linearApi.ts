@@ -78,6 +78,9 @@ const IssueData = Schema.Struct({ issue: Schema.NullOr(LinearIssueNode) });
 const SearchData = Schema.Struct({
   searchIssues: Schema.Struct({ nodes: Schema.Array(LinearIssueNode) }),
 });
+const IssuesData = Schema.Struct({
+  issues: Schema.Struct({ nodes: Schema.Array(LinearIssueNode) }),
+});
 const RecentData = Schema.Struct({
   issues: Schema.Struct({ nodes: Schema.Array(LinearIssueNode) }),
 });
@@ -159,6 +162,9 @@ const linearError = (reason: IssueTrackerError["reason"], detail: string, cause?
 const invalidResponse = (cause: unknown) =>
   linearError("invalidResponse", "Linear returned a response T3 Code could not read.", cause);
 
+const rateLimited = () =>
+  linearError("network", "Linear is rate limiting this API key. Try again in a few minutes.");
+
 const unauthorized = () =>
   linearError(
     "unauthorized",
@@ -191,7 +197,31 @@ const toTrackerIssues = (nodes: ReadonlyArray<LinearIssueNode>) =>
 
 type GraphqlResult =
   | { readonly _tag: "data"; readonly data: unknown }
-  | { readonly _tag: "errors"; readonly message: string };
+  | {
+      readonly _tag: "errors";
+      readonly message: string;
+      /** Linear answers an unknown identifier with "Entity not found". */
+      readonly notFound: boolean;
+    };
+
+/** Most keys share a team, so one filtered query per team replaces one request per issue. */
+const BATCH_SIZE = 100;
+export function linearIssueBatches(
+  keys: ReadonlyArray<IssueKey>,
+): Array<{ readonly team: string; readonly numbers: ReadonlyArray<number> }> {
+  const byTeam = new Map<string, number[]>();
+  for (const key of new Set(keys)) {
+    const dash = key.lastIndexOf("-");
+    const team = key.slice(0, dash);
+    byTeam.set(team, [...(byTeam.get(team) ?? []), Number(key.slice(dash + 1))]);
+  }
+  return [...byTeam].flatMap(([team, numbers]) =>
+    Array.from({ length: Math.ceil(numbers.length / BATCH_SIZE) }, (_, index) => ({
+      team,
+      numbers: numbers.slice(index * BATCH_SIZE, (index + 1) * BATCH_SIZE),
+    })),
+  );
+}
 
 export const makeLinearApi = Effect.gen(function* () {
   const client = yield* HttpClient.HttpClient;
@@ -225,6 +255,7 @@ export const makeLinearApi = Effect.gen(function* () {
         ),
       );
     if (response.status === 401 || response.status === 403) return yield* unauthorized();
+    if (response.status === 429) return yield* rateLimited();
     const body = yield* response.json.pipe(
       Effect.flatMap(decodeGraphqlResponse),
       Effect.mapError(invalidResponse),
@@ -239,8 +270,15 @@ export const makeLinearApi = Effect.gen(function* () {
     ) {
       return yield* unauthorized();
     }
+    if (errors.some((error) => error.extensions?.code === "RATELIMITED")) {
+      return yield* rateLimited();
+    }
     if (errors.length > 0) {
-      return { _tag: "errors", message: errors[0]!.message } satisfies GraphqlResult;
+      return {
+        _tag: "errors",
+        message: errors[0]!.message,
+        notFound: errors.every((error) => /not found/i.test(error.message)),
+      } satisfies GraphqlResult;
     }
     if (response.status < 200 || response.status >= 300 || body.data == null) {
       return yield* invalidResponse(`HTTP ${response.status}`);
@@ -265,10 +303,34 @@ export const makeLinearApi = Effect.gen(function* () {
       `query Issue($id: String!) { issue(id: $id) { ${ISSUE_FIELDS} } }`,
       { id: key },
     );
-    // Linear answers an unknown identifier with an "Entity not found" error.
-    if (result._tag === "errors") return null;
+    if (result._tag === "errors" && result.notFound) return null;
     const node = (yield* expectData(IssueData, result)).issue;
     return node === null ? null : toTrackerIssue(node);
+  });
+
+  /** The issues Linear finds under these keys; an unknown or moved key is left out. */
+  const issuesByKey = Effect.fn("LinearApi.issuesByKey")(function* (
+    apiKey: string,
+    keys: ReadonlyArray<IssueKey>,
+  ) {
+    const found = new Map<IssueKey, TrackerIssue>();
+    for (const { team, numbers } of linearIssueBatches(keys)) {
+      const result = yield* graphql(
+        apiKey,
+        `query IssuesByKey($team: String!, $numbers: [Float!]!) {
+          issues(
+            first: ${BATCH_SIZE}
+            includeArchived: true
+            filter: { team: { key: { eq: $team } }, number: { in: $numbers } }
+          ) { nodes { ${ISSUE_FIELDS} } }
+        }`,
+        { team, numbers },
+      );
+      for (const issue of toTrackerIssues((yield* expectData(IssuesData, result)).issues.nodes)) {
+        found.set(issue.key, issue);
+      }
+    }
+    return found;
   });
 
   const search = Effect.fn("LinearApi.search")(function* (
@@ -439,6 +501,7 @@ export const makeLinearApi = Effect.gen(function* () {
   return {
     viewerName,
     issue,
+    issuesByKey,
     search,
     assignedOpenIssues,
     recentIssues,
