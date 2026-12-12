@@ -10,17 +10,15 @@ function screenCaptureFileName(date: Date): string {
   return `screenshot-${date.toISOString().slice(0, 19).replaceAll(":", "-")}.png`;
 }
 
-async function dataUrlToFile(dataUrl: string, name: string): Promise<File> {
-  const blob = await (await fetch(dataUrl)).blob();
-  return new File([blob], name, { type: blob.type || "image/png" });
-}
-
 /** Desktop shows its own monitor picker; browsers use the system screen-share picker. */
 export async function captureScreenFile(): Promise<File | null> {
   const desktopCapture = window.desktopBridge?.captureScreen;
   if (desktopCapture) {
     const result = await desktopCapture();
-    return result ? dataUrlToFile(result.dataUrl, result.name) : null;
+    if (!result) return null;
+    // The desktop CSP blocks fetch() on data: URLs, so decode it directly.
+    const { dataUrlToFile } = await import("../../lib/imageCompression");
+    return dataUrlToFile(result.dataUrl, result.name, "image/png");
   }
   return captureWithDisplayMedia();
 }
