@@ -866,6 +866,31 @@ Qué hace: las citas de las respuestas del agente (líneas con `>`, la barra ver
 
 Cómo probarlo: ningún escenario de `Replay (dev)` responde con una cita. Cambia temporalmente el texto del último `agent_message_chunk` de `apps/server/scripts/dev-replay/showcase_transcript.ndjson` por uno con `>` (escapando los saltos como `\n`), reinicia `vp run dev` (el agente guarda el guion en memoria), envía un mensaje con «Showcase» y restaura el archivo con `git checkout`.
 
+### Capturar una pantalla desde el composer
+
+Qué hace: junto al clip del composer hay un botón con el icono de captura («Capture a screen»). En el escritorio, al pulsarlo T3 Code se oculta y cada monitor se cubre con un velo oscuro que dice «Click to capture this screen»; el monitor bajo el ratón se aclara. Un clic en uno captura ese monitor entero, a resolución nativa, y lo adjunta como imagen al borrador, igual que si la hubieras elegido con el clip. Esc cancela (también se cancela sola al minuto). Después T3 Code vuelve al frente.
+
+- Con varios monitores se captura solo el que pulsas. T3 Code se oculta antes para que no tape lo que quieres capturar, también con un solo monitor.
+- En la web (navegador) el botón usa el selector de pantalla del propio navegador (`getDisplayMedia`) y adjunta un fotograma de la pantalla elegida. Si cierras el selector no pasa nada.
+- Las imágenes de más de 10 MB se comprimen como cualquier adjunto (un 4K suele ocupar 2-4 MB).
+- Es independiente de las SnapShots oficiales (atajo global que captura una ventana); no necesita activarlas.
+- Probado en Windows con dos monitores (1080p al 100 % y 4K al 175 %). En macOS necesitaría el permiso de grabación de pantalla (sin probar). Móvil no lo muestra.
+
+| Parte      | Archivos nuevos                                                                                                                                                      |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Escritorio | `apps/desktop/src/screenCapture/ScreenCapture.ts` (+ `.test.ts`): velos por monitor y captura con `desktopCapturer`; `apps/desktop/src/ipc/methods/screenCapture.ts` |
+| Web        | `apps/web/src/components/chat/ComposerScreenCaptureButton.tsx`, `composerScreenCapture.ts` (escritorio o `getDisplayMedia`)                                          |
+
+| Toca (archivos oficiales)                       | Qué añade                                                            |
+| ----------------------------------------------- | -------------------------------------------------------------------- |
+| `packages/contracts/src/ipc.ts`                 | `captureScreen?` opcional en `DesktopBridge`                         |
+| `apps/desktop/src/ipc/channels.ts`              | `CAPTURE_SCREEN_CHANNEL`                                             |
+| `apps/desktop/src/ipc/DesktopIpcHandlers.ts`    | import y `ipc.handle(captureScreen)`                                 |
+| `apps/desktop/src/preload.ts`                   | `captureScreen` en el puente                                         |
+| `apps/web/src/components/chat/ChatComposer.tsx` | import; el clip y `<ComposerScreenCaptureButton>` juntos en una fila |
+
+Tests: `vp test run apps/desktop/src/screenCapture/ScreenCapture.test.ts` (elegir la fuente del monitor pulsado y nombre del archivo).
+
 ## Entorno y arranque
 
 Usa PowerShell desde la raíz. Activa las versiones del `package.json` en cada terminal:
