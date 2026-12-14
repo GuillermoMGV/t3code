@@ -98,6 +98,15 @@ Convivencia con el sistema oficial de issues (desde la sincronización del 03-12
 - La regla oficial `t3code/no-untranslated-copy` exige traducir todo el texto de la interfaz. Los archivos del fork, solo en inglés, la desactivan con `/* oxlint-disable t3code/no-untranslated-copy -- Fork-only English UI; see CUSTOM_DEVELOPMENT.md. */` en la primera línea. En archivos oficiales, el texto del fork usa `msg()`, `gt` o `m()` como el resto.
 - El panel de detalles del hilo es ahora una lista de bloques movibles: los del fork (`issueTrackers` y `salesforce`) están en `THREAD_DETAILS_BLOCKS` de `threadDetailsItems.ts` y en el registro de bloques de `ThreadDetailsPanel.tsx`.
 
+Cambios de la sincronización del 14-12-2026:
+
+- Las supresiones de lint usan el formato `// oxlint-disable effecttsgo/<regla> -- motivo` (ya no `@effect-diagnostics`), y la regla `t3code/no-mock-soup-in-tests` prohíbe `vi.mock` y `Layer.mock` en tests nuevos: los tests del fork que los necesitan la desactivan con motivo en la primera línea.
+- Los textos del fork en archivos oficiales tienen clave en los catálogos de GT (`apps/{web,mobile}/src/i18n/translations`): tras añadir uno, ejecuta `vp run i18n:generate` en la app.
+- El menú contextual de la barra lateral es ahora `buildSidebarThreadMenuItems` (solo texto, por grupos); «Go to ticket» y «Open PR» van en su propio grupo con `buildThreadLinksMenuGroup` (`threadLinksMenu.logic.ts`). El menú de la cabecera sigue usando `buildThreadActionMenuItems`.
+- La fila de la lista de PR resume el estado en palabras (`pullRequestRowStatus`); la revisión pendiente del fork va ahí, antes de «changes requested».
+- El filtro local de PR del móvil vive en `packages/client-runtime/src/pullRequestList.ts`; ahí está ahora el filtro `conflicting`.
+- El oficial rehízo `ThreadLaunchService.test.ts` y borró `postProcessing.test.ts`: el caso de títulos desde ticket se perdió (pendiente de reescribir con el nuevo arnés) y `postProcessing.test.ts` queda como archivo del fork con solo su caso.
+
 ### Tickets de Linear y Jira en el panel del hilo
 
 Qué hace: el panel de detalles del hilo (icono arriba a la derecha) muestra el ticket de Linear y el de Jira asociados al hilo, cada uno con título, clave, **estado con su color y asignado** (los dos se cambian con un clic, ver «Cambiar estado y asignado de un ticket»). Se actualizan cada minuto mientras el panel está abierto. Solo aparece la fila de un gestor si está conectado o si el hilo menciona uno de sus tickets; sin ninguno conectado, la fila «Connect Linear or Jira» lleva a Ajustes.
@@ -174,14 +183,13 @@ El servidor guarda el título del ticket en `userdata/issue-tracker-links.json` 
 | -------- | ------------------------------------------------------------------------------ |
 | Servidor | `apps/server/src/issueTrackers/issueThreadTitle.ts` y `IssueTrackerService.ts` |
 
-| Toca (archivos oficiales)                                      | Qué añade                                              |
-| -------------------------------------------------------------- | ------------------------------------------------------ |
-| `apps/server/src/orchestration-v2/ThreadMessageIntake.ts`      | Aplica el título vinculado al crear el hilo            |
-| `apps/server/src/orchestration-v2/ThreadLaunchService.test.ts` | Prueba la creación y el renombrado con Linear y Jira   |
-| `apps/server/src/server.ts`                                    | Conecta el servicio de tickets con la gestión de hilos |
-| `apps/server/src/ws.ts`, `apps/server/src/ws.test.ts`          | Proporcionan la integración al flujo de creación       |
+| Toca (archivos oficiales)                                 | Qué añade                                              |
+| --------------------------------------------------------- | ------------------------------------------------------ |
+| `apps/server/src/orchestration-v2/ThreadMessageIntake.ts` | Aplica el título vinculado al crear el hilo            |
+| `apps/server/src/server.ts`                               | Conecta el servicio de tickets con la gestión de hilos |
+| `apps/server/src/ws.ts`, `apps/server/src/ws.test.ts`     | Proporcionan la integración al flujo de creación       |
 
-Prueba de integración con gestores simulados en `ThreadLaunchService.test.ts`, caso `uses the linked Linear or Jira ticket title when starting or renaming a thread`.
+Sin prueba de integración desde la sincronización del 14-12-2026: el oficial rehízo `ThreadLaunchService.test.ts` y el caso del fork queda pendiente de reescribir con el nuevo arnés.
 
 ### Cambiar estado y asignado de un ticket
 
@@ -526,7 +534,8 @@ El filtro se aplica en el cliente sobre las PR ya cargadas, sin tocar la consult
 | `packages/source-control-github/src/server/GitHubPullRequestApi.ts` | sin calificador `status:`; `conflicting` compara `mergeability`                                                           |
 | `apps/server/src/pullRequest/PullRequestService.ts`                 | `matchesRowFilters`: `conflicting` compara `mergeability`                                                                 |
 | `packages/client-runtime/src/pullRequestQuery.ts`                   | `checks:conflicts` en el buscador                                                                                         |
-| `apps/mobile/src/features/pull-requests/*`                          | opción «Conflicts» y su filtro local                                                                                      |
+| `apps/mobile/src/features/pull-requests/*`                          | opción «Conflicts»                                                                                                        |
+| `packages/client-runtime/src/pullRequestList.ts`                    | filtro local `conflicting` (compara `mergeability`)                                                                       |
 | `apps/web/src/components/pullRequest/PullRequestListFilters.tsx`    | icono, constante `ANY_TARGET_BRANCH`, 3 props opcionales, contador y submenú                                              |
 | `apps/web/src/components/pullRequest/PullRequestsPage.tsx`          | imports, `base` en `updateSearch`, filtrado de grupos, props del menú y `PullRequestIssuesProvider` alrededor de la lista |
 | `apps/web/src/components/pullRequest/pullRequestListPreferences.ts` | campo `base` guardado con las demás preferencias                                                                          |
@@ -558,15 +567,15 @@ Cómo se encuentra al revisor en Slack: 1) el mapeo manual (`slack-reviewers.jso
 
 También cambia archivos del fork: `PullRequestIssueBadges.tsx` exporta `usePullRequestIssue`, e `IssueTrackersSettings.tsx` muestra la sección de Slack.
 
-| Toca (archivos oficiales)                                                                                   | Qué añade                                                                                                                             |
-| ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `packages/contracts/src/pullRequest.ts`                                                                     | campo opcional `reviewRequestLogins` en `PullRequestListEntry`                                                                        |
-| `apps/server/src/pullRequest/PullRequestService.ts`                                                         | rellena `reviewRequestLogins` en cada entrada de la lista                                                                             |
-| `packages/contracts/src/rpc.ts`, `index.ts`                                                                 | `slack.getState` y `slack.mutate`, export de `slack.ts`                                                                               |
-| `apps/server/src/{server,ws,ws.test}.ts`, `auth/RpcAuthorization.ts`, `observability/RpcInstrumentation.ts` | una línea de registro cada uno                                                                                                        |
-| `packages/source-control-github/src/server/gitHubPullRequestJson.ts` (+ test)                               | `toReviewDecisionWithReviews` ignora revisiones de bots; `author.__typename` en `LatestReviewFields`                                  |
-| `apps/web/src/components/pullRequest/PullRequestRow.tsx`                                                    | import y `<PullRequestReviewActions />` antes de las speed actions; `<PullRequestReviewStatusGlyph />` en lugar del icono de decisión |
-| `apps/web/src/components/settings/settingsSearch.ts`                                                        | entrada de búsqueda «Slack»                                                                                                           |
+| Toca (archivos oficiales)                                                                                   | Qué añade                                                                                                                                                      |
+| ----------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `packages/contracts/src/pullRequest.ts`                                                                     | campo opcional `reviewRequestLogins` en `PullRequestListEntry`                                                                                                 |
+| `apps/server/src/pullRequest/PullRequestService.ts`                                                         | rellena `reviewRequestLogins` en cada entrada de la lista                                                                                                      |
+| `packages/contracts/src/rpc.ts`, `index.ts`                                                                 | `slack.getState` y `slack.mutate`, export de `slack.ts`                                                                                                        |
+| `apps/server/src/{server,ws,ws.test}.ts`, `auth/RpcAuthorization.ts`, `observability/RpcInstrumentation.ts` | una línea de registro cada uno                                                                                                                                 |
+| `packages/source-control-github/src/server/gitHubPullRequestJson.ts` (+ test)                               | `toReviewDecisionWithReviews` ignora revisiones de bots; `author.__typename` en `LatestReviewFields`                                                           |
+| `apps/web/src/components/pullRequest/PullRequestRow.tsx`                                                    | import y `<PullRequestReviewActions />` antes de las speed actions; `<PullRequestReviewStatusGlyph />` en `pullRequestRowStatus`, antes de «changes requested» |
+| `apps/web/src/components/settings/settingsSearch.ts`                                                        | entrada de búsqueda «Slack»                                                                                                                                    |
 
 Probar sin Slack real: `node docs/personal/mock-slack.mjs` (puerto 4569, token `xoxp-test`, miembros `ada@example.com`, `grace@example.com`…; `GET /mock/sent` lista lo enviado) y arranca dev con `$env:T3CODE_SLACK_API_URL = 'http://127.0.0.1:4569/api'`. Para la lista, añade una carpeta con `git init` y `origin` en `https://github.com/pingdotgg/t3code.git` y busca una PR con cambios pedidos y revisor pendiente (por ejemplo #31721). **Antes de probar «Address review» pon `"defaultModelSelection": {"instanceId": "devReplay", "model": "command-output"}` en `.t3/userdata/settings.json`**: sin hilo que coincida, el botón crea un hilo y arranca un turno real con el modelo por defecto (en una prueba sin ese ajuste arrancó Codex). Probado así: los botones solo salen en las filas que aplican; «Remind» sin Slack abre Ajustes; conectar con el mock; revisor desconocido → pide email → enviado y mapeo guardado; segundo envío sin pedir email; toast «Reminder sent to Ada on Slack»; «Another message» cambia el texto; «Address review» con un hilo Replay en la rama de la PR (en otro proyecto del mismo repo) le envía el turno y lo abre; sin hilo, crea el worktree `t3code/pr-31721/…`, el hilo y arranca el turno. Tests: `vp test run apps/server/src/slack/SlackService.test.ts apps/web/src/components/pullRequest/pullRequestReviewActions.logic.test.ts`.
 
@@ -684,13 +693,13 @@ Todo se abre en el navegador externo. En la app de escritorio el menú es nativo
 | `apps/web/src/components/threadLinksMenu.logic.ts` (+test) | nombres de las PR, entradas «Open PR(s)» y URL de la entrada pulsada |
 | `apps/desktop/src/electron/forkMenuIcons.ts`               | PNG en base64 de los iconos del menú nativo                          |
 
-| Toca (archivos oficiales)                           | Qué añade                                                                                 |
-| --------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| `apps/web/src/components/threadActionMenu.logic.ts` | import, ids `open-ticket` y `open-pr*`, campos `ticketUrl` y `pullRequests`, sus entradas |
-| `apps/web/src/components/Sidebar.tsx`               | imports, `ticketUrl`, `pullRequestTargets` y la apertura de ticket y PR                   |
-| `apps/web/src/hooks/useThreadActionMenu.ts`         | lo mismo para el menú de la cabecera                                                      |
-| `apps/web/src/contextMenuFallback.ts`               | iconos `external-link` y `git-pull-request` del menú web                                  |
-| `apps/desktop/src/electron/ElectronMenu.ts`         | import y `forkMenuIcon(item.icon)` en `buildTemplate`                                     |
+| Toca (archivos oficiales)                           | Qué añade                                                                                                  |
+| --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `apps/web/src/components/threadActionMenu.logic.ts` | import, ids `open-ticket` y `open-pr*`, campos `ticketUrl` y `pullRequests`, sus entradas en los dos menús |
+| `apps/web/src/components/Sidebar.tsx`               | imports, `ticketUrl`, `pullRequestTargets` y la apertura de ticket y PR                                    |
+| `apps/web/src/hooks/useThreadActionMenu.ts`         | lo mismo para el menú de la cabecera                                                                       |
+| `apps/web/src/contextMenuFallback.ts`               | iconos `external-link` y `git-pull-request` del menú web                                                   |
+| `apps/desktop/src/electron/ElectronMenu.ts`         | import y `forkMenuIcon(item.icon)` en `buildTemplate`                                                      |
 
 `readThreadIssueSummary` vive en el archivo del fork `apps/web/src/state/forkIssueTrackers.ts`.
 
@@ -1098,15 +1107,15 @@ Qué hace: las sustituciones del diccionario de voz (Ajustes → Voice) se aplic
 | `apps/server/src/speech/speechDictionary.ts`      | `makeSpeechDictionaryRewriter` (alias) y `withEnvironmentDictionary` |
 | `apps/server/src/speech/speechDictionary.test.ts` | tests con un diccionario de la misma forma que el real (ficticio)    |
 
-| Toca (archivos oficiales)                       | Qué añade                                                                                |
-| ----------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| `apps/server/src/speech/customWords.ts`         | el bloque de alias de `makeSpeechTextCorrector` delega en `makeSpeechDictionaryRewriter` |
-| `apps/server/src/speech/SpeechService.ts`       | `withEnvironmentDictionary` en `transcribe` y `openStream`                               |
-| `apps/server/src/speech/CloudSpeech.ts`         | `withEnvironmentDictionary` al empezar `transcribe` (parámetro `requested`)              |
-| `apps/server/src/speech/postProcessing.ts`      | `withEnvironmentDictionary` antes de `applySpeechAliases`                                |
-| `apps/server/src/speech/SpeechService.test.ts`  | test de una grabación sin diccionario (como el móvil)                                    |
-| `apps/server/src/speech/postProcessing.test.ts` | test de que la limpieza conserva las grafías del diccionario                             |
-| `docs/user/voice-input.md`                      | frase sobre el móvil y la coincidencia de alias                                          |
+| Toca (archivos oficiales)                       | Qué añade                                                                                            |
+| ----------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `apps/server/src/speech/customWords.ts`         | el bloque de alias de `makeSpeechTextCorrector` delega en `makeSpeechDictionaryRewriter`             |
+| `apps/server/src/speech/SpeechService.ts`       | `withEnvironmentDictionary` en `transcribe` y `openStream`                                           |
+| `apps/server/src/speech/CloudSpeech.ts`         | `withEnvironmentDictionary` al empezar `transcribe` (parámetro `requested`)                          |
+| `apps/server/src/speech/postProcessing.ts`      | `withEnvironmentDictionary` antes de `applySpeechAliases`                                            |
+| `apps/server/src/speech/SpeechService.test.ts`  | test de una grabación sin diccionario (como el móvil)                                                |
+| `apps/server/src/speech/postProcessing.test.ts` | archivo del fork (el oficial lo borró): test de que la limpieza conserva las grafías del diccionario |
+| `docs/user/voice-input.md`                      | frase sobre el móvil y la coincidencia de alias                                                      |
 
 Probar: `vp test run src/speech/` desde `apps/server`. Con el modelo real: dicta desde el móvil con la voz apuntando al ordenador un alias del diccionario del entorno; llega ya corregido.
 

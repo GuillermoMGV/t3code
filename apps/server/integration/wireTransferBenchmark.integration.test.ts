@@ -217,6 +217,14 @@ import * as WorkspaceFileSystem from "../src/workspace/WorkspaceFileSystem.ts";
 import * as WorkspaceFolders from "../src/workspace/WorkspaceFolders.ts";
 import * as WorkspacePaths from "../src/workspace/WorkspacePaths.ts";
 import * as Ws from "../src/ws.ts";
+// Fork-only services; see CUSTOM_DEVELOPMENT.md.
+import * as IssueTrackerService from "../src/issueTrackers/IssueTrackerService.ts";
+import * as IssueTrackerNotifications from "../src/issueTrackers/IssueTrackerNotifications.ts";
+import * as SlackService from "../src/slack/SlackService.ts";
+import * as SalesforceService from "../src/salesforce/SalesforceService.ts";
+import * as SalesforceDataService from "../src/salesforce/SalesforceDataService.ts";
+import * as SkillsService from "../src/skills/SkillsService.ts";
+import * as ScheduledThreadsService from "../src/scheduledThreads/ScheduledThreadsService.ts";
 import {
   diffWebSocketTransferTotals,
   measureHttpGet,
@@ -1315,6 +1323,16 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
         Layer.mock(WorkspacePaths.WorkspacePaths)({}),
         Layer.mock(TraceDiagnostics.TraceDiagnostics)({}),
         Layer.mock(TriageService.TriageService)({}),
+        // Fork-only services; see CUSTOM_DEVELOPMENT.md.
+        Layer.mock(IssueTrackerService.IssueTrackerService)({
+          withLinkedIssueTitle: (_threadId, launch) => launch(undefined),
+        }),
+        Layer.mock(IssueTrackerNotifications.IssueTrackerNotifications)({}),
+        Layer.mock(SlackService.SlackService)({}),
+        Layer.mock(SalesforceService.SalesforceService)({}),
+        Layer.mock(SalesforceDataService.SalesforceDataService)({}),
+        Layer.mock(SkillsService.SkillsService)({}),
+        Layer.mock(ScheduledThreadsService.ScheduledThreadsService)({}),
         Layer.mock(TextGenerators.TextGenerators)({}),
         Layer.mock(ProjectFaviconResolver.ProjectFaviconResolver)({}),
         Layer.mock(AcpRegistryRuntimeCoordinator.AcpRegistryRuntimeCoordinator)({}),

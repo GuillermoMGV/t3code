@@ -27,7 +27,8 @@ export function BranchCopyButton({ name }: { name: string }) {
       <TooltipTrigger
         render={
           <Button
-            aria-label={`Copy branch name ${name}`}
+            // Mouse-only and inside a listbox option: kept out of the option's accessible name.
+            aria-hidden
             className="pointer-events-auto shrink-0"
             onClick={(event) => {
               stopRowEvent(event);
