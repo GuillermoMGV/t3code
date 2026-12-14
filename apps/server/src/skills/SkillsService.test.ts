@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- the fixture needs a junction, as the service does.
+// oxlint-disable effecttsgo/node-builtin-import -- the fixture needs a junction, as the service does.
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
 import { ProjectId } from "@t3tools/contracts";

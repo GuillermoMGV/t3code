@@ -69,7 +69,8 @@ function harness(
         );
       }
       if (input.args[0] === "api") {
-        const login = input.env?.GH_TOKEN?.replace("token-for-", "");
+        const token = input.env?.GH_TOKEN;
+        const login = token === "active-token" ? activeLogin : token?.replace("token-for-", "");
         const pushed = routing.push?.[`${login} ${input.args[1]!.replace("repos/", "")}`];
         return pushed === undefined
           ? answer(1, "")
@@ -364,7 +365,8 @@ describe("GitHubCredentials", () => {
         );
       expect(yield* tokenFor("acme/app")).toBe("token-for-me");
       expect(yield* tokenFor("acme/app")).toBe("token-for-me");
-      expect(yield* tokenFor("other/lib")).toBe("token-for-work");
+      // The active account's own token: gh hands it over by name, as for any request.
+      expect(yield* tokenFor("other/lib")).toBe("active-token");
       expect(yield* tokenFor("nobody/sees-it")).toBe("active-token");
       expect(calls.filter((args) => args[0] === "api")).toEqual([
         ["api", "repos/acme/app", "--hostname", "github.com", "--jq", ".permissions.push"],

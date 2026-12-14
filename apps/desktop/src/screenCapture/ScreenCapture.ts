@@ -1,4 +1,4 @@
-// @effect-diagnostics globalTimers:off -- Overlay deadlines and the compositor settle delay run outside Effect fibers.
+// oxlint-disable effecttsgo/global-timers -- Overlay deadlines and the compositor settle delay run outside Effect fibers.
 // Fork-only: the composer's "Capture a screen" button; see CUSTOM_DEVELOPMENT.md.
 import * as Electron from "electron";
 

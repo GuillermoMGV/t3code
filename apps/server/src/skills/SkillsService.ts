@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Effect's symlink cannot make a Windows junction, which needs no privileges.
+// oxlint-disable effecttsgo/node-builtin-import -- Effect's symlink cannot make a Windows junction, which needs no privileges.
 import {
   type OrchestrationProjectShell,
   SkillsError,

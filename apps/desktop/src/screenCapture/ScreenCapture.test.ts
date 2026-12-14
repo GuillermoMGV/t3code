@@ -1,3 +1,4 @@
+// oxlint-disable t3code/no-mock-soup-in-tests -- Electron cannot load under vitest; the capture logic under test is pure.
 import { assert, it, vi } from "vite-plus/test";
 
 vi.mock("electron", () => ({}));
