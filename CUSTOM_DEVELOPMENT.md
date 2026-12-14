@@ -818,6 +818,7 @@ Qué hace: al enviar un mensaje con Enter o con el botón, el hilo sigue trabaja
 | `apps/web/src/components/AppSidebarLayout.tsx`        | import, `useSidebarBlankClick()` y sus handlers en `<Sidebar>`                                                        |
 | `apps/web/src/components/chat/threadDetailsItems.ts`  | entrada `keepOpen` en `THREAD_DETAILS_ITEMS` y `THREAD_DETAILS_BLOCKS` (y en el orden esperado de su test)            |
 | `apps/web/src/components/chat/ThreadDetailsPanel.tsx` | import y bloque `keepOpen` con `<ThreadDetailsKeepOpenRow>` para hilos del servidor                                   |
+| `apps/web/src/components/ChatView.browser.test.tsx`   | `__keepEveryThreadOpenAfterSendForTests()`: sus tests prueban el envío oficial, que se queda en el hilo o borrador    |
 
 ### Varios autores en el filtro de pull requests
 

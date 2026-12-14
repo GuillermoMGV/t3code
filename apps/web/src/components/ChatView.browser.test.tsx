@@ -36,6 +36,10 @@ import {
   type FakeDriver,
 } from "../../test/fakeEnvironment";
 import { act, render, stubGlobal } from "../../test/render";
+// Fork: sending returns home by default; these tests cover the official stay-on-thread flow.
+import { __keepEveryThreadOpenAfterSendForTests } from "./chat/keepOpenAfterSend";
+
+__keepEveryThreadOpenAfterSendForTests();
 
 const PNG = Uint8Array.from(
   atob(

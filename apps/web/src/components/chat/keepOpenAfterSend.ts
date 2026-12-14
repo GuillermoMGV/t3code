@@ -24,7 +24,15 @@ export function toggleKeptOpenThread(
 }
 
 /** Read at send time, so the send path needs no subscription. */
+let keepsEveryThreadOpen = false;
+
+/** Official send-flow tests expect to stay on the thread or draft they sent from. */
+export function __keepEveryThreadOpenAfterSendForTests() {
+  keepsEveryThreadOpen = true;
+}
+
 export function keepsThreadOpenAfterSend(thread: ThreadKeyInput | undefined): boolean {
+  if (keepsEveryThreadOpen) return true;
   if (thread === undefined) return false;
   try {
     return (getLocalStorageItem(KEEP_OPEN_AFTER_SEND_KEY, KeptOpenThreads) ?? []).includes(
