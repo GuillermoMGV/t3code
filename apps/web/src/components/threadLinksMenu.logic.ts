@@ -53,3 +53,18 @@ export function pullRequestMenuUrl(
   if (!action.startsWith("open-pr:")) return null;
   return targets[Number(action.slice("open-pr:".length))]?.url ?? null;
 }
+
+/** The sidebar row menu's text-only group: Go to ticket, then the pull request entries. */
+export function buildThreadLinksMenuGroup(
+  ticketUrl: string | null | undefined,
+  targets: ReadonlyArray<PullRequestMenuTarget>,
+): ReadonlyArray<ContextMenuItem<"open-ticket" | PullRequestMenuId>> {
+  const stripIcon = <T extends string>({ icon: _icon, ...item }: ContextMenuItem<T>) => item;
+  return [
+    ...(ticketUrl ? [{ id: "open-ticket" as const, label: "Go to ticket" }] : []),
+    ...buildPullRequestMenuItems(targets).map((item) => ({
+      ...stripIcon(item),
+      ...(item.children ? { children: item.children.map(stripIcon) } : {}),
+    })),
+  ];
+}

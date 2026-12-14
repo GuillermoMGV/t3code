@@ -6,6 +6,7 @@ import { Fragment, jsx, jsxs } from "react/jsx-runtime";
 
 import { wordsHast, type WordsHastOptions } from "../../markdown/wordsHast";
 import { rehypeSalesforceRecordIds } from "./salesforceRecordIds.logic";
+import { rehypeSpeechOffsets } from "../../speech/rehypeSpeechOffsets";
 
 export type MarkdownUrlTransform = (url: string, key: string, node: Element) => string;
 
@@ -20,6 +21,7 @@ interface MarkdownRendererOptions {
 // An element and the hast it keeps hold about 20 bytes per source character, so ~10 MB.
 const MAX_CACHED_CHARS = 500_000;
 interface Rendered {
+  readonly key: string;
   readonly tree: Root;
   element?: ReactElement;
 }
@@ -28,6 +30,7 @@ let cachedChars = 0;
 let nextRendererId = 0;
 // Fork-only clickable Salesforce record IDs; see CUSTOM_DEVELOPMENT.md.
 const linkSalesforceRecordIds = rehypeSalesforceRecordIds();
+const addSpeechOffsets = rehypeSpeechOffsets();
 
 // A short block still holds a whole element tree.
 const ENTRY_OVERHEAD_CHARS = 200;
@@ -70,8 +73,9 @@ export function createMarkdownRenderer({
     }
   };
 
-  const parse = (text: string): Rendered => {
-    const key = keyPrefix + text;
+  const parse = (text: string, offset = 0): Rendered => {
+    // Read Aloud addresses the entire reply, even when this tree covers just one block.
+    const key = keyPrefix + offset + "\u0000" + text;
     const cached = rendered.get(key);
     if (cached !== undefined) {
       // Refresh its place in the eviction order.
@@ -81,8 +85,9 @@ export function createMarkdownRenderer({
     }
     const tree = wordsHast(text, markdown);
     linkSalesforceRecordIds(tree);
+    addSpeechOffsets(tree, offset);
     prepare(tree);
-    return { tree };
+    return { key, tree };
   };
 
   return {
@@ -98,9 +103,8 @@ export function createMarkdownRenderer({
         passKeys: true,
         passNode: true,
       })),
-    remember(text: string, entry: Rendered) {
-      const key = keyPrefix + text;
-      if (!rendered.has(key)) remember(key, entry);
+    remember(entry: Rendered) {
+      if (!rendered.has(entry.key)) remember(entry.key, entry);
     },
   };
 }

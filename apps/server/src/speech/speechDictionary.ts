@@ -36,7 +36,7 @@ function spellingPattern(spelling: string): string | undefined {
     .map((word) =>
       word
         .split(/(?<=\p{L})(?=\p{N})|(?<=\p{N})(?=\p{L})/u)
-        .map(escapePattern)
+        .map((part) => escapePattern(part).replace(/['’]/gu, "['’]"))
         .join(DIGIT_GAP),
     )
     .join(WORD_GAP);
