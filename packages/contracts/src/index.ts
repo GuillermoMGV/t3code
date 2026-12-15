@@ -72,6 +72,7 @@ export * from "./issueTracker.ts";
 export * from "./issueTrackerNotifications.ts";
 export * from "./salesforce.ts";
 export * from "./skills.ts";
+export * from "./contextBreakdown.ts";
 export * from "./scheduledThreads.ts";
 export * from "./slack.ts";
 export * from "./scheduledTask.ts";

@@ -494,6 +494,11 @@ import {
   SkillsMutationResult,
 } from "./skills.ts";
 import {
+  ThreadContextBreakdown,
+  ThreadContextBreakdownError,
+  ThreadContextBreakdownInput,
+} from "./contextBreakdown.ts";
+import {
   ScheduledThreadsError,
   ScheduledThreadsInput,
   ScheduledThreadsResult,
@@ -754,6 +759,7 @@ export const WS_METHODS = {
   skillsList: "skills.list",
   skillsRead: "skills.read",
   skillsMutate: "skills.mutate",
+  threadContextBreakdown: "thread.contextBreakdown",
   scheduledThreadsList: "scheduledThreads.list",
   serverSignalProcess: "server.signalProcess",
   serverReportClientActivity: "server.reportClientActivity",
@@ -1491,6 +1497,12 @@ const WsSalesforceDataRpc = Rpc.make(WS_METHODS.salesforceData, {
   payload: SalesforceDataRequest,
   success: SalesforceDataResult,
   error: Schema.Union([SalesforceError, EnvironmentAuthorizationError]),
+});
+
+const WsThreadContextBreakdownRpc = Rpc.make(WS_METHODS.threadContextBreakdown, {
+  payload: ThreadContextBreakdownInput,
+  success: ThreadContextBreakdown,
+  error: Schema.Union([ThreadContextBreakdownError, EnvironmentAuthorizationError]),
 });
 
 const WsSkillsListRpc = Rpc.make(WS_METHODS.skillsList, {
@@ -3013,6 +3025,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsSkillsListRpc,
   WsSkillsReadRpc,
   WsSkillsMutateRpc,
+  WsThreadContextBreakdownRpc,
   WsScheduledThreadsListRpc,
   WsServerGetUsageSummaryRpc,
   WsServerRefreshUsageRatesRpc,

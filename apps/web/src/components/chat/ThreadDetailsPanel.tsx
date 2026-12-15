@@ -47,6 +47,7 @@ import { filesystemEnvironment } from "../../state/filesystem";
 import { useEnvironmentQuery } from "../../state/query";
 import { ThreadDetailsThreadIssueRows } from "./ThreadDetailsIssueRows";
 import { ThreadDetailsThreadPrRows } from "./ThreadDetailsPrRows";
+import { ThreadContextBreakdown } from "./ThreadContextBreakdown";
 import { ThreadDetailsIssueTrackerRows } from "./ThreadDetailsIssueTrackerRows";
 import { ThreadDetailsKeepOpenRow } from "./ThreadDetailsKeepOpenRow";
 import { ThreadDetailsSalesforceRow } from "./ThreadDetailsSalesforceRow";
@@ -358,7 +359,14 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
           ) : null,
           context:
             visible.context && props.usage.contextWindow ? (
-              <ThreadDetailsContext usage={props.usage.contextWindow} />
+              // Fork-only: the row opens what fills the window; see CUSTOM_DEVELOPMENT.md.
+              <ThreadContextBreakdown
+                environmentId={props.environmentId}
+                threadId={props.isServerThread && !props.draftId ? props.threadId : null}
+                usage={props.usage.contextWindow}
+              >
+                <ThreadDetailsContext usage={props.usage.contextWindow} />
+              </ThreadContextBreakdown>
             ) : null,
           machineLoad: visible.machineLoad ? (
             <ThreadDetailsMachineLoad environmentId={props.environmentId} />

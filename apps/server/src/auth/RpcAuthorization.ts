@@ -167,6 +167,7 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.skillsList]: AuthFilesystemReadScope,
   [WS_METHODS.skillsRead]: AuthFilesystemReadScope,
   [WS_METHODS.skillsMutate]: AuthFilesystemWriteScope,
+  [WS_METHODS.threadContextBreakdown]: AuthOrchestrationReadScope,
   [WS_METHODS.scheduledThreadsList]: AuthOrchestrationReadScope,
   [WS_METHODS.scheduledTasksSubscribe]: AuthOrchestrationReadScope,
   [WS_METHODS.workflowsSubscribe]: AuthOrchestrationReadScope,

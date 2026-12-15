@@ -190,6 +190,7 @@ import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import { resolveAttachmentPath } from "../../attachmentStore.ts";
+import { noteClaudeQueryMessage } from "../../contextBreakdown/claudeContextUsage.ts";
 import { snapshotMcpApp } from "../../mcpApps/McpAppSnapshot.ts";
 import {
   claudeProgramReader,
@@ -2260,6 +2261,7 @@ export const layerQueryRunner: Layer.Layer<
           Stream.tap((message) =>
             Effect.sync(() => {
               answered = true;
+              noteClaudeQueryMessage(input, queryRuntime, message);
               if (isClaudeConversationNotFoundResult(message)) {
                 conversationMissing = true;
               }

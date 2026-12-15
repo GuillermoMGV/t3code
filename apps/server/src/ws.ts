@@ -313,6 +313,7 @@ import * as SlackService from "./slack/SlackService.ts";
 import * as SalesforceDataService from "./salesforce/SalesforceDataService.ts";
 import * as SalesforceService from "./salesforce/SalesforceService.ts";
 import * as SkillsService from "./skills/SkillsService.ts";
+import { readThreadContextBreakdown } from "./contextBreakdown/ThreadContextBreakdown.ts";
 import * as ScheduledThreadsService from "./scheduledThreads/ScheduledThreadsService.ts";
 import * as PullRequestService from "./pullRequest/PullRequestService.ts";
 import * as IssueService from "./issue/IssueService.ts";
@@ -3850,6 +3851,8 @@ export const layerWsRpc = (
           skillProjects.pipe(Effect.flatMap((shells) => skills.read(input, shells))),
         [WS_METHODS.skillsMutate]: (input) =>
           skillProjects.pipe(Effect.flatMap((shells) => skills.mutate(input, shells))),
+        [WS_METHODS.threadContextBreakdown]: (input) =>
+          readThreadContextBreakdown(threadManagement, input),
         [WS_METHODS.scheduledThreadsList]: () => scheduledThreads.list,
         [WS_METHODS.serverSignalProcess]: (input) => processDiagnostics.signal(input),
         [WS_METHODS.serverReportClientActivity]: (input, metadata) =>

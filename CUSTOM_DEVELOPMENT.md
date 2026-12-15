@@ -901,6 +901,36 @@ Qué hace: junto al clip del composer hay un botón con el icono de captura («C
 
 Tests: `vp test run apps/desktop/src/screenCapture/ScreenCapture.test.ts` (elegir la fuente del monitor pulsado y nombre del archivo).
 
+### Desglose del contexto del hilo
+
+Qué hace: en el panel de detalles del hilo, un clic en la fila **Context** (la barra de la ventana de contexto) abre un panel con las categorías que llenan el contexto: una barra segmentada por colores y, debajo, cada categoría con sus tokens y su porcentaje. Las filas con flecha se despliegan para ver de dónde sale la cifra. El botón de refrescar vuelve a medir. Con el teclado, Enter o Espacio sobre la fila lo abren y Esc lo cierra.
+
+- **Activar la fila:** viene oculta. Clic derecho en el panel de detalles → «Context window», o Ajustes → Apariencia → «Thread details».
+- **Claude («Measured by the agent»):** es la cuenta del propio Claude Code, la misma que da `/context`: system prompt, herramientas del sistema, herramientas MCP (por servidor), instrucciones de servidores MCP, agentes, ficheros de memoria (CLAUDE.md, AGENTS.md…), skills y mensajes. «Messages» se despliega en tus mensajes, las respuestas del agente, cada herramienta (llamadas y resultados) y «Added by Claude Code» (recordatorios y listados que la CLI añade a la conversación). Aparte, atenuadas, van las herramientas **diferidas** (se cargan bajo demanda y todavía no ocupan contexto), el espacio libre y la reserva de autocompactación.
+- **Codex y el resto («Estimated»):** esos agentes solo informan de totales, así que el reparto se estima con la conversación guardada del hilo a unos 4 caracteres por token: tus mensajes, respuestas del agente, razonamiento, herramientas (por herramienta), subagentes, adjuntos, planes y el resumen de la última compactación. Cuenta solo lo que el agente activo sigue teniendo: desde el último `/clear` y la última compactación, sin filas de otro proveedor ni el trabajo interno de un subagente. La estimación se ajusta al total real que da el agente: si suma más, se escala; lo que no explica es «System prompt, tools and the rest».
+- **Cuándo se mide en Claude:** al acabar cada turno el servidor pide a la CLI su resumen (`getContextUsage({ detail: "summary" })`, sin llamadas a la API) y lo guarda en memoria, porque la CLI se cierra a los dos minutos de inactividad. Con un turno en marcha se mide en el momento. Tras reiniciar el servidor, un hilo de Claude sale como estimado hasta su siguiente turno.
+- **Superficies.** Web y escritorio, también en remoto y con el panel de detalles como popover (ventana estrecha). Móvil no muestra la fila de contexto. La interfaz está solo en inglés, como el resto de archivos del fork.
+
+| Parte     | Archivos nuevos                                                                                                                                                                                                       |
+| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Contratos | `packages/contracts/src/contextBreakdown.ts`                                                                                                                                                                          |
+| Servidor  | `apps/server/src/contextBreakdown/claudeContextUsage.ts` (medición por hilo y paso a categorías), `contextEstimate.ts` (estimación), `ThreadContextBreakdown.ts` (elige entre las dos) (+ `contextBreakdown.test.ts`) |
+| Web       | `apps/web/src/state/contextBreakdown.ts`, `components/chat/ThreadContextBreakdown.tsx` (fila clicable y panel), `contextBreakdown.logic.ts` (filas, ajuste de la estimación, colores) (+ `.test.ts`)                  |
+
+| Toca (archivos oficiales)                                      | Qué añade                                                                                       |
+| -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `packages/contracts/src/rpc.ts`                                | import, método `thread.contextBreakdown` en `WS_METHODS`, su `Rpc.make` y registro en el grupo  |
+| `packages/contracts/src/index.ts`                              | `export * from "./contextBreakdown.ts"`                                                         |
+| `apps/server/src/auth/RpcAuthorization.ts`                     | permiso de lectura de orquestación                                                              |
+| `apps/server/src/observability/RpcInstrumentation.ts`          | categoría del método                                                                            |
+| `apps/server/src/ws.ts`                                        | import y handler (`readThreadContextBreakdown(threadManagement, input)`); no hay servicio nuevo |
+| `apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts` | import y `noteClaudeQueryMessage(input, queryRuntime, message)` en el `Stream.tap` de mensajes  |
+| `apps/web/src/components/chat/ThreadDetailsPanel.tsx`          | import y `<ThreadContextBreakdown>` envolviendo a `<ThreadDetailsContext>`                      |
+
+Tests: `vp test run apps/server/src/contextBreakdown/contextBreakdown.test.ts apps/web/src/components/chat/contextBreakdown.logic.test.ts`. Para probarlo en dev hace falta un turno real (el proveedor `Replay (dev)` no informa del contexto, así que su fila no aparece): un turno de Claude Haiku basta; reiniciar el servidor de dev y reabrir el panel enseña la ruta estimada.
+
+Limitaciones: el máximo del panel puede no coincidir con el de la fila (por ejemplo «64k / 1m» en la fila y «64k of 400k» en el panel): el panel usa la ventana que Claude Code da en su informe, y la fila la que calcula T3 Code. La estimación no ve lo que el hilo no guarda (system prompt, definiciones de herramientas, razonamiento cifrado de Codex) y cuenta una imagen como 1.500 tokens. Las mediciones de Claude se pierden al reiniciar el servidor (se guardan las de los últimos 300 hilos). No se ha probado con un turno real de Codex: en dev su proveedor no arrancaba; la ruta estimada se probó con un hilo de Claude sin medición.
+
 ## Entorno y arranque
 
 Usa PowerShell desde la raíz. Activa las versiones del `package.json` en cada terminal:
