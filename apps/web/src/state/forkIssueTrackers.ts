@@ -2,8 +2,10 @@ import {
   type EnvironmentId,
   type ScopedThreadRef,
   type TrackerIssue,
+  type TrackerIssueRef,
   WS_METHODS,
 } from "@t3tools/contracts";
+import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { Effect } from "effect";
 import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity";
 import {
@@ -72,6 +74,12 @@ export const issueTrackerEnvironment = {
     tag: WS_METHODS.issueTrackersGetIssues,
     staleTimeMs: 30_000,
     refreshIntervalMs: 60_000,
+  }),
+  /** Each issue's latest thread on the server, settled ones the shell leaves out included. */
+  findThreads: createEnvironmentRpcQueryAtomFamily(connectionAtomRuntime, {
+    label: "issue-trackers:find-threads",
+    tag: WS_METHODS.issueTrackersFindThreads,
+    staleTimeMs: 30_000,
   }),
   /** What one issue's state and assignee pickers offer; loaded when a picker opens. */
   editOptions: createEnvironmentRpcQueryAtomFamily(connectionAtomRuntime, {
@@ -147,4 +155,37 @@ export function readThreadIssueSummary(
   return (
     summaries?.threads.find((summary) => summary.threadId === threadRef.threadId)?.issues[0] ?? null
   );
+}
+
+export const trackerIssueRefKey = (issue: TrackerIssueRef) => `${issue.tracker}:${issue.key}`;
+
+const NO_FOUND_THREADS: ReadonlyMap<string, ScopedThreadRef> = new Map();
+const foundIssueThreadsFamily = Atom.family((key: string) => {
+  const [environmentIds, issues] = JSON.parse(key) as [
+    ReadonlyArray<EnvironmentId>,
+    ReadonlyArray<TrackerIssueRef>,
+  ];
+  return Atom.make((get) => {
+    if (issues.length === 0) return NO_FOUND_THREADS;
+    const found = new Map<string, ScopedThreadRef>();
+    for (const environmentId of environmentIds) {
+      const result = get(issueTrackerEnvironment.findThreads({ environmentId, input: { issues } }));
+      for (const thread of AsyncResult.getOrElse(result, () => null)?.threads ?? []) {
+        const id = trackerIssueRefKey(thread);
+        if (!found.has(id)) found.set(id, scopeThreadRef(environmentId, thread.threadId));
+      }
+    }
+    return found;
+  });
+});
+
+/** The server's latest thread for each issue, keyed by `trackerIssueRefKey`, on those servers. */
+export function foundIssueThreadsAtom(
+  environmentIds: ReadonlyArray<EnvironmentId>,
+  issues: ReadonlyArray<TrackerIssueRef>,
+) {
+  const sorted = [...new Map(issues.map((issue) => [trackerIssueRefKey(issue), issue]))]
+    .toSorted(([left], [right]) => left.localeCompare(right))
+    .map(([, issue]) => ({ tracker: issue.tracker, key: issue.key }));
+  return foundIssueThreadsFamily(JSON.stringify([environmentIds, sorted]));
 }

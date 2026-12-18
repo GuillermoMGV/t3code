@@ -121,6 +121,7 @@ const RPC_AGGREGATES = {
   [WS_METHODS.issueTrackersGetConnections]: "server",
   [WS_METHODS.issueTrackersGetThreadSummaries]: "server",
   [WS_METHODS.issueTrackersGetIssues]: "server",
+  [WS_METHODS.issueTrackersFindThreads]: "server",
   [WS_METHODS.issueTrackersMutate]: "server",
   [WS_METHODS.issueTrackersGetNotifications]: "server",
   [WS_METHODS.issueTrackersMutateNotifications]: "server",

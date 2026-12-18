@@ -245,7 +245,7 @@ function IssueList({
   const pullRequestsByKey = pullRequests.byKey;
   const refreshing = searching || pullRequests.refreshing;
   const issues = filterIssues(found, filter, me);
-  const threadsByIssueKey = useThreadsByIssue();
+  const { byIssue: threadsByIssueKey } = useThreadsByIssue();
   const projectChoices = useProjectChoices();
   const startThread = useStartIssueThread();
   return (

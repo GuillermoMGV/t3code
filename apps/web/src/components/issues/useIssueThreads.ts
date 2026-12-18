@@ -11,5 +11,5 @@ export function useThreadsByIssue() {
   const threads = useThreadShells();
   const environmentIds = [...new Set(threads.map((thread) => thread.environmentId))].toSorted();
   const threadIssues = useAtomValue(threadIssuesAtom(environmentIds));
-  return threadsByIssue(threadIssues, threads);
+  return { byIssue: threadsByIssue(threadIssues, threads), environmentIds };
 }

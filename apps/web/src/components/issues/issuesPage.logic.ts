@@ -1,6 +1,7 @@
 /* oxlint-disable t3code/no-untranslated-copy -- Fork-only English UI; see CUSTOM_DEVELOPMENT.md. */
 import {
   IssueSearchFilter,
+  issueKeysIn,
   type TrackerConnection,
   type TrackerKind,
   type TrackerIssue,
@@ -23,13 +24,7 @@ interface IssueThreadCandidate {
   readonly archivedAt: string | null;
 }
 
-// A key standing alone, any case: `feat/pro-12-login`, `PRO-12: …`, but not `PRO-123` for PRO-12.
-const KEY_IN_TEXT = /(?<![A-Za-z0-9])([A-Za-z][A-Za-z0-9_]{0,19}-[1-9]\d{0,6})(?![A-Za-z0-9])/g;
-
-/** Every issue-key-shaped token in the text, upper-cased. */
-export function issueKeysIn(text: string): ReadonlyArray<string> {
-  return [...text.matchAll(KEY_IN_TEXT)].map((match) => match[1]!.toUpperCase());
-}
+export { issueKeysIn };
 
 // Stored links know their tracker; a key in a branch or title could belong to either.
 const mentionId = (key: string) => `key:${key.toUpperCase()}`;

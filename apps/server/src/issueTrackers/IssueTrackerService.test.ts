@@ -6,6 +6,7 @@ import { HttpClient, HttpClientResponse } from "effect/http";
 import { jiraIssueActivity, linearIssueActivity } from "./issueComments.ts";
 import {
   applyThreadLinkMutation,
+  issueThreadMatches,
   rememberDetectedLink,
   resolveThreadLink,
   summaryKey,
@@ -88,6 +89,39 @@ describe("remembered detections", () => {
         { type: "unlink", threadId, tracker: "linear", dismissKeys: [key("PRO-2")] },
       ),
     ).toEqual({ dismissed: ["PRO-2"] });
+  });
+});
+
+describe("issueThreadMatches", () => {
+  const thread = (id: string, title: string) => ({ id: id as never, title });
+
+  it("finds each issue's first thread by title key or link, and leaves out the rest", () => {
+    const threads = [
+      thread("newest", "Unrelated"),
+      thread("named", "pro-4479: fix telli read"),
+      thread("older", "PRO-4479 first try"),
+      thread("linked", "Untitled"),
+    ];
+    const links = {
+      linked: { jira: { key: key("OPS-7") } },
+      newest: { linear: { key: key("PRO-9") } },
+    };
+    expect(
+      issueThreadMatches(
+        [
+          { tracker: "linear", key: key("PRO-4479") },
+          { tracker: "jira", key: key("OPS-7") },
+          // A link only counts for its own tracker.
+          { tracker: "jira", key: key("PRO-9") },
+          { tracker: "linear", key: key("PRO-447") },
+        ],
+        threads,
+        links,
+      ),
+    ).toEqual([
+      { tracker: "linear", key: "PRO-4479", threadId: "named" },
+      { tracker: "jira", key: "OPS-7", threadId: "linked" },
+    ]);
   });
 });
 

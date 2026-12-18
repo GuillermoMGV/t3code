@@ -3837,6 +3837,7 @@ export const layerWsRpc = (
         [WS_METHODS.issueTrackersGetThreadSummaries]: (_input) =>
           forkIssueTrackers.getThreadSummaries,
         [WS_METHODS.issueTrackersGetIssues]: (input) => forkIssueTrackers.getIssues(input),
+        [WS_METHODS.issueTrackersFindThreads]: (input) => forkIssueTrackers.findThreads(input),
         [WS_METHODS.issueTrackersMutate]: (input) => forkIssueTrackers.mutate(input),
         [WS_METHODS.issueTrackersGetNotifications]: (_input) => trackerNotifications.get,
         [WS_METHODS.issueTrackersMutateNotifications]: (input) =>

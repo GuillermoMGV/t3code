@@ -22,6 +22,14 @@ export type IssueKey = typeof IssueKey.Type;
 export const TrackerIssueRef = Schema.Struct({ tracker: TrackerKind, key: IssueKey });
 export type TrackerIssueRef = typeof TrackerIssueRef.Type;
 
+// A key standing alone, any case: `feat/pro-12-login`, `PRO-12: …`, but not `PRO-123` for PRO-12.
+const KEY_IN_TEXT = /(?<![A-Za-z0-9])([A-Za-z][A-Za-z0-9_]{0,19}-[1-9]\d{0,6})(?![A-Za-z0-9])/g;
+
+/** Every issue-key-shaped token in the text, upper-cased, such as in a thread title or branch. */
+export function issueKeysIn(text: string): ReadonlyArray<string> {
+  return [...text.matchAll(KEY_IN_TEXT)].map((match) => match[1]!.toUpperCase());
+}
+
 export const TrackerIssueState = Schema.Struct({
   name: Schema.String,
   /** CSS color the tracker uses for the state. */
@@ -122,6 +130,19 @@ export const IssueTrackerSummariesResult = Schema.Struct({
   threads: Schema.Array(IssueTrackerThreadSummary),
 });
 export type IssueTrackerSummariesResult = typeof IssueTrackerSummariesResult.Type;
+
+/**
+ * Each issue's most recently updated thread among every unarchived one, settled ones included,
+ * which the client's shell leaves out once they are old. Issues without one are left out.
+ */
+export const IssueTrackerFindThreadsInput = Schema.Struct({
+  issues: Schema.Array(TrackerIssueRef).check(Schema.isMaxLength(200)),
+});
+export type IssueTrackerFindThreadsInput = typeof IssueTrackerFindThreadsInput.Type;
+export const IssueTrackerFindThreadsResult = Schema.Struct({
+  threads: Schema.Array(Schema.Struct({ ...TrackerIssueRef.fields, threadId: ThreadId })),
+});
+export type IssueTrackerFindThreadsResult = typeof IssueTrackerFindThreadsResult.Type;
 
 /** Issue keys found outside threads, such as in pull request titles and branches. */
 export const IssueTrackerIssuesInput = Schema.Struct({

@@ -263,7 +263,13 @@ function NotificationList({
   onRun: (input: IssueTrackerNotificationsMutation) => void;
   onLeave: () => void;
 }) {
-  const { checkInThread, hasThread } = useCheckCommentInThread();
+  const { checkInThread, hasThread } = useCheckCommentInThread(
+    notifications.flatMap((notification) =>
+      canCheckCommentInThread(notification)
+        ? [{ tracker: notification.tracker, key: notification.issue.key }]
+        : [],
+    ),
+  );
   return (
     <ul className="-mx-2 min-h-0 flex-1 overflow-y-auto">
       {notifications.map((notification) => (

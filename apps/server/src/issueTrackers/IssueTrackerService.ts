@@ -19,9 +19,12 @@ import {
   type IssueTrackerSummariesResult,
   type IssueTrackerIssuesInput,
   type IssueTrackerIssuesResult,
+  type IssueTrackerFindThreadsInput,
+  type IssueTrackerFindThreadsResult,
   type IssueTrackerThreadRow,
   type ThreadId,
   type TrackerIssue,
+  issueKeysIn,
   parseIssueReference,
 } from "@t3tools/contracts";
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
@@ -117,6 +120,31 @@ export function resolveThreadLink(
   return key === undefined ? null : { key, source: "detected" };
 }
 
+/**
+ * Each issue's first thread, in the order given, that links it or names its key in the title.
+ * Callers pass threads newest first, so the first match is the latest.
+ */
+export function issueThreadMatches(
+  issues: IssueTrackerFindThreadsInput["issues"],
+  threads: ReadonlyArray<{ readonly id: ThreadId; readonly title: string }>,
+  links: Readonly<Record<string, ThreadLinks>>,
+): IssueTrackerFindThreadsResult["threads"] {
+  const pending = new Map(issues.map((issue) => [`${issue.tracker}:${issue.key}`, issue]));
+  const found: Array<IssueTrackerFindThreadsResult["threads"][number]> = [];
+  for (const thread of threads) {
+    if (pending.size === 0) break;
+    const named = new Set(issueKeysIn(thread.title));
+    const threadLinks = links[thread.id];
+    for (const [id, issue] of pending) {
+      if (named.has(issue.key) || summaryKey(threadLinks?.[issue.tracker]) === issue.key) {
+        found.push({ ...issue, threadId: thread.id });
+        pending.delete(id);
+      }
+    }
+  }
+  return found;
+}
+
 /** The issue the thread list shows for a tracker: the manual link, else the remembered detection. */
 export function summaryKey(entry: ThreadLinkEntry | undefined): IssueKey | null {
   if (entry?.key !== undefined) return entry.key;
@@ -175,6 +203,9 @@ export class IssueTrackerService extends Context.Service<
     readonly getIssues: (
       input: IssueTrackerIssuesInput,
     ) => Effect.Effect<IssueTrackerIssuesResult, IssueTrackerError>;
+    readonly findThreads: (
+      input: IssueTrackerFindThreadsInput,
+    ) => Effect.Effect<IssueTrackerFindThreadsResult, IssueTrackerError>;
     readonly mutate: (
       input: IssueTrackerMutation,
     ) => Effect.Effect<IssueTrackerMutationResult, IssueTrackerError>;
@@ -603,6 +634,21 @@ const make = Effect.gen(function* () {
     return { issues: found.filter((issue) => issue !== null) };
   });
 
+  // The client's shell leaves out older settled threads, so it cannot find them on its own.
+  const findThreads = Effect.fn("IssueTrackerService.findThreads")(function* (
+    input: IssueTrackerFindThreadsInput,
+  ) {
+    if (input.issues.length === 0) return { threads: [] };
+    const [links, listed] = yield* Effect.all([
+      readLinks,
+      // Newest first, unarchived, settled ones included.
+      threads
+        .listProjectThreads({ includeSubagents: false })
+        .pipe(Effect.mapError(storageError(input.issues[0]!.tracker, "Could not list threads."))),
+    ]);
+    return { threads: issueThreadMatches(input.issues, listed, links.threads) };
+  });
+
   const search = Effect.fn("IssueTrackerService.search")(function* (
     input: IssueTrackerSearchInput,
   ) {
@@ -872,6 +918,7 @@ const make = Effect.gen(function* () {
     getMentionCandidates,
     getConnections,
     getThreadSummaries,
+    findThreads,
     getIssues,
     mutate,
     withLinkedIssueTitle,
