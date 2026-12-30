@@ -43,7 +43,7 @@ export function canCheckCommentInThread(
 export function checkCommentPrompt(
   issue: Pick<TrackerNotification["issue"], "key" | "title" | "url">,
 ): string {
-  return `Check the last comment posted on ${issue.key} (${issue.title}).\n\n${issue.url}`;
+  return `Revisa el último comentario publicado en ${issue.key} (${issue.title}).\n\n${issue.url}`;
 }
 
 /** Text the user already typed stays; the prompt goes after it, once. */

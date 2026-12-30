@@ -12,14 +12,14 @@ export function issueCommentPrompt(
   issue: Pick<TrackerIssue, "key" | "title" | "url">,
   comment: Pick<TrackerIssueComment, "author" | "createdAt" | "body">,
 ): string {
-  const author = comment.author?.name ?? "someone";
+  const author = comment.author?.name ?? "alguien";
   // The composer turns each quoted line into its own quote block, so blank ones are dropped.
   const quoted = comment.body
     .split("\n")
     .filter((line) => line.trim().length > 0)
     .map((line) => `> ${line}`)
     .join("\n");
-  return `Check this comment on ticket ${issue.key} (${issue.title}), posted by ${author} on ${comment.createdAt}:\n\n${quoted}\n\n${issue.url}`;
+  return `Revisa este comentario del ticket ${issue.key} (${issue.title}), publicado por ${author} el ${comment.createdAt}:\n\n${quoted}\n\n${issue.url}`;
 }
 
 /** "Nov 19, 14:05" this year, "Nov 19, 2025, 14:05" before; the raw value when unreadable. */

@@ -18,7 +18,7 @@ describe("issueCommentPrompt", () => {
         },
       ),
     ).toBe(
-      "Check this comment on ticket PRO-1 (Login fails), posted by Patrick on 2026-11-19T09:30:00.000Z:\n\n> Tested in QA2.\n> All good.\n\nhttps://linear.app/acme/issue/PRO-1",
+      "Revisa este comentario del ticket PRO-1 (Login fails), publicado por Patrick el 2026-11-19T09:30:00.000Z:\n\n> Tested in QA2.\n> All good.\n\nhttps://linear.app/acme/issue/PRO-1",
     );
   });
 });
